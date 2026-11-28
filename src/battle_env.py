@@ -417,12 +417,38 @@ OBS_FIELDS = (
     + (("wild", 1),)
     # The bag at a Pokémon Center (bag_observation), last for the same reason.
     + (("bag", 1), ("candy", 1), ("candies_left", 1), ("hold", len(HOLD_ITEMS)),
-       ("party_items", 6 * len(HOLD_ITEMS))))
+       ("party_items", 6 * len(HOLD_ITEMS)))
+    # The odds that a ball thrown now catches the wild Pokémon (catch_odds), 0 where none may
+    # be thrown, last for the same reason.
+    + (("catch_odds", 1),))
 OBS_SLICES: dict[str, slice] = {}
 OBS_SIZE = 0
 for _name, _size in OBS_FIELDS:
     OBS_SLICES[_name] = slice(OBS_SIZE, OBS_SIZE + _size)
     OBS_SIZE += _size
+
+
+MASTER_BALL = 1
+BALL_BONUS = {2: 2.0, 3: 1.5}   # the Ultra Ball and the Great Ball; the Poké Ball and the rest count 1
+
+
+def catch_odds(foe, ball: int) -> float:
+    """The odds that `ball` thrown now catches `foe`, by the Gen 4 formula (Bulbapedia, "Catch
+    rate"): a = (3 max HP - 2 HP) x catch rate x ball / (3 max HP), doubled when the foe is
+    asleep or frozen and x1.5 when it is poisoned, burned or paralyzed. The ball catches if a is
+    255 or more; else each of four shakes holds with odds b / 65536, b = 1048560 / (16711680 / a)^(1/4).
+    The catch rate is the species' in the hack's ROM. Balls whose bonus depends on the battle
+    (Net, Dusk, Quick and others) count 1."""
+    if ball == MASTER_BALL:
+        return 1.0
+    a = (3 * foe.max_hp - 2 * foe.hp) * romdata.species(foe.species).catch_rate * BALL_BONUS.get(ball, 1.0) / (3 * foe.max_hp)
+    if foe.status & 0x27:                       # asleep (0x07) or frozen (0x20)
+        a *= 2
+    elif foe.status & 0xD8:                     # poisoned (0x88), burned (0x10) or paralyzed (0x40)
+        a *= 1.5
+    if a >= 255:
+        return 1.0
+    return 0.0 if a <= 0 else min(1048560 / (16711680 / a) ** 0.25 / 65536, 1.0) ** 4
 
 
 @functools.cache
@@ -624,8 +650,13 @@ class BattleEnv(gym.Env):
             self.retries += 1
         raise _Stuck
 
+    def _ball(self) -> int | None:
+        """The ball a throw would use, the first in the Poké Balls pocket, or None where none may be thrown."""
+        balls = self.catch_allowed and gen4.read_bag(self.nds, self.addrs, from_battle=True)["balls"]
+        return balls[0][0] if balls else None
+
     def _can_throw(self) -> bool:
-        return self.catch_allowed and bool(gen4.read_bag(self.nds, self.addrs, from_battle=True)["balls"])
+        return self._ball() is not None
 
     def _throw_ball(self):
         """BAG, the Poké Balls pocket, the first ball in it, USE. A dropped tap inside the bag
@@ -771,6 +802,8 @@ class BattleEnv(gym.Env):
     def _obs(self) -> np.ndarray:
         obs = observation(self.snap, self.turn, self.turn_cap, self.forced)
         obs[OBS_SLICES["wild"]] = self.wild
+        if (ball := self._ball()) is not None and self.snap.enemy_active is not None:
+            obs[OBS_SLICES["catch_odds"]] = catch_odds(self.snap.enemy[self.snap.enemy_active], ball)
         return obs
 
     def _stuck_signal(self) -> list:

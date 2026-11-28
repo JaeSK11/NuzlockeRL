@@ -39,6 +39,13 @@ NO_BADGE_REWARD = BE.REWARDS[BE.Event.LOST]
 # still lost about 2 a battle (PROGRESS §50). At 20 it gained, but the agent threw so rarely that
 # it never learned so (§52). At 50 a catch clearly pays; the rules still allow one per route.
 CATCH_REWARD = 50.0
+# The team score (NEXT_PHASE 3.11 j; Ng, Harada and Russell 1999): each decision also pays
+# gamma * phi(next) - phi(now). phi is TEAM_SCORE times the sum of level / cap over the living
+# Pokémon at or under the cap, and 0 once the run is over, so a Pokémon trained to the cap is
+# worth a catch, and its death or a step over the cap takes back all it earned. Shaping of this
+# form leaves the best policy as it was: it pays sooner what the run pays anyway, and can't be
+# farmed.
+TEAM_SCORE = 50.0
 MAX_DECISIONS = 3000
 RESTARTS_PER_STEP = 20      # restart states kept for each route step; the oldest go first
 CATCH_TAG = "_catch"        # ends the name of a restart state whose battle allows a catch
@@ -58,6 +65,25 @@ def pc_options(levels: list[int], k: int, taken: list[bool], cap: int | None) ->
     return allowed[k] and sum(taken) < scenario.PARTY_SLOTS, sum(taken) > 0 or any(allowed[k + 1:])
 
 
+def living_levels(nds, dead) -> list[int]:
+    """The levels of a run's living Pokémon, in the party and the PC. dead: the PIDs of those
+    that fainted."""
+    party = [m for m in gen4.read_party(nds) if m.hp > 0]
+    box = [gen4.decode_mon(scenario.encode_mon(m)) for m in scenario.read_box_data(nds).values()]
+    return [m.level for m in party + box if m.pid not in dead]
+
+
+def past_cap(levels: list[int], cap: int | None) -> bool:
+    """No living Pokémon is at or under the cap: the boss turns down every party the run can
+    make (pc_options), so the run can't win."""
+    return cap is not None and bool(levels) and min(levels) > cap
+
+
+def team_score(levels: list[int], cap: int | None) -> float:
+    """phi of the team score (TEAM_SCORE)."""
+    return TEAM_SCORE * sum(level / cap for level in levels if level <= cap) if cap else 0.0
+
+
 def starter_snapshot() -> BE.Snapshot:
     """The three starters as a party, each as a run would get it (level 5, its level-up moves),
     with no enemy: the observation of the starter choice. Action k picks starter k."""
@@ -72,12 +98,14 @@ def starter_snapshot() -> BE.Snapshot:
 
 class RunEnv(gym.Env):
     """One step is one decision. Episode end: terminated on Roark's badge ("badge"), a lost
-    battle ("wipe"), or the route ending without the badge ("no_badge": Roark turned down a party
-    over his level cap); truncated on the decision budget ("budget"), a battle the env couldn't
-    play ("stuck") or a script that couldn't go on ("route_error").
+    battle ("wipe"), the route ending without the badge ("no_badge": Roark turned down a party
+    over his level cap), or no living Pokémon left at or under the cap ("over_cap": he would
+    turn down every party); truncated on the decision budget ("budget"), a battle the env
+    couldn't play ("stuck") or a script that couldn't go on ("route_error").
 
     Rewards: the battle env's in every battle, plus CATCH_REWARD for each catch, BOSS_REWARD for
-    each capped boss beaten, and NO_BADGE_REWARD when the route ends without the badge.
+    each capped boss beaten, NO_BADGE_REWARD when the run ends without the badge at "no_badge" or
+    "over_cap", and the team score (TEAM_SCORE), whose discount is gamma, the learner's.
 
     Restart states, for training only (NEXT_PHASE step 3.10): with restart_dir set, every battle
     a run reaches leaves a state saved as it starts, with the run's bookkeeping beside it. A reset
@@ -85,7 +113,8 @@ class RunEnv(gym.Env):
     among those with restarts, so later battles get practice while most runs still die early,
     then a state of that step. With catch_restart_share, that share of restarts instead picks
     among the states whose battle allows a catch, which are otherwise rare (PROGRESS §54). A
-    run that counts plays from the starter choice.
+    run that counts plays from the starter choice. A restart state with no living Pokémon at
+    or under the cap is dropped when picked, since its run is already over.
 
     Each observation also shows the run's state: whether this battle allows a catch, how far
     along the route the run is, and the next boss's level cap."""
@@ -93,10 +122,11 @@ class RunEnv(gym.Env):
 
     def __init__(self, start_state: str = START_STATE, rom: str = BE.DEFAULT_ROM, rules: nuzlocke.Rules | None = None,
                  max_decisions: int = MAX_DECISIONS, log_path: str | None = None, route_actions=route.ROUTE,
-                 restart_dir: str | None = None, restart_share: float = 0.0, catch_restart_share: float = 0.0):
+                 restart_dir: str | None = None, restart_share: float = 0.0, catch_restart_share: float = 0.0,
+                 gamma: float = 0.999):
         self.start_state, self.rules, self.max_decisions = start_state, rules or nuzlocke.Rules(), max_decisions
         self.route_actions, self.restart_dir, self.restart_share = route_actions, restart_dir, restart_share
-        self.catch_restart_share = catch_restart_share
+        self.catch_restart_share, self.gamma = catch_restart_share, gamma
         if restart_dir:
             os.makedirs(restart_dir, exist_ok=True)
         self.battle = BE.BattleEnv([], rom=rom, log_path=log_path)
@@ -111,6 +141,7 @@ class RunEnv(gym.Env):
         self.runner = route.Runner(self.nds, self.route_actions)
         self.decisions, self.ret, self.battles, self.end = 0, 0.0, [], None
         self.kind, self.restart, self.starter = None, None, None
+        self.phi = 0.0                                  # the team score's phi, as of the last event (_advance)
         self.start = "fresh"                            # how the run started, for the logs (see _load_restart)
         resume = self._load_restart() if self.restart_share and self.np_random.random() < self.restart_share else None
         if resume is None:
@@ -161,8 +192,12 @@ class RunEnv(gym.Env):
             return None
         self.nds.tick(2)
         r = meta["run"]
-        self.run.routes, self.run.caught_lines = dict(r["routes"]), set(r["caught_lines"])
-        self.run.dead, self.run.beaten = set(r["dead"]), set(r["beaten"])
+        run = nuzlocke.Run(self.rules, routes=dict(r["routes"]), caught_lines=set(r["caught_lines"]),
+                           dead=set(r["dead"]), beaten=set(r["beaten"]))
+        if past_cap(living_levels(self.nds, run.dead), run.level_cap()):
+            self._drop_restart(meta_path)
+            return None
+        self.run = run
         self.runner.trainers_beaten, self.starter = list(meta["trainers_beaten"]), meta["starter"]
         self.restart, self.restart_at, self.start = os.path.basename(meta_path).removesuffix(".json"), meta["at"], start
         return meta["at"], meta["sub"]
@@ -213,6 +248,10 @@ class RunEnv(gym.Env):
                 return self._finish(e.args[0])
             except route.RouteError as e:
                 return self._finish("route_error", error=str(e))
+            levels = living_levels(self.nds, self.run.dead)
+            if past_cap(levels, self.run.level_cap()):
+                return self._finish("over_cap")
+            self.phi = team_score(levels, self.run.level_cap())
             if event == ("starter",):
                 self.kind = "starter"
                 mask = np.zeros(BE.N_ACTIONS, dtype=bool)
@@ -249,10 +288,12 @@ class RunEnv(gym.Env):
 
     def _bag_choice(self, item):
         """After the nurse: a Rare Candy (item None) or `item` to hold, for which party Pokémon,
-        or BE.BAG_DONE for none. A fainted Pokémon is no choice, nor a candy for one at level 100."""
+        or BE.BAG_DONE for none. A fainted Pokémon is no choice, nor a candy for one at the
+        level cap, or at level 100 once there is none."""
         party = gen4.read_party(self.nds)
         mask = np.zeros(BE.N_ACTIONS, dtype=bool)
-        mask[:len(party)] = [m.hp > 0 and (item is not None or m.level < 100) for m in party]
+        limit = self.run.level_cap() or 100                 # no candy past the cap (NEXT_PHASE 3.11 k)
+        mask[:len(party)] = [m.hp > 0 and (item is not None or m.level < limit) for m in party]
         mask[BE.BAG_DONE] = True
         obs = BE.bag_observation(party, self.run.level_cap(), route.bag_count(self.nds, BE.RARE_CANDY), item)
         return obs, {"action_mask": mask, "decision": self.kind}
@@ -326,13 +367,16 @@ class RunEnv(gym.Env):
         if self.end:
             raise RuntimeError("step() after the run ended; call reset()")
         self.decisions += 1
-        reward = 0.0
+        reward, phi = 0.0, self.phi
         if self.kind == "starter":
             self.starter = STARTERS[int(action)]
             obs, info = self._advance(int(action))
         elif self.kind in ("candy", "hold"):
             slot = None if int(action) == BE.BAG_DONE else int(action)
             pick = f"{self.kind}_{'none' if slot is None else 'used'}"
+            if self.kind == "candy" and slot is not None:       # who gets it: the starter or a catch
+                caught = nuzlocke.line_of(gen4.read_party(self.nds)[slot].species) in self.run.caught_lines
+                pick = "candy_caught" if caught else "candy_starter"
             obs, info = self._advance(slot)
             info["pick"] = pick
         elif self.kind == "pc":
@@ -358,7 +402,8 @@ class RunEnv(gym.Env):
                 if outcome == "WON" and self.trainer in BOSSES:
                     self.run.boss_beaten(BOSSES[self.trainer])
                     reward += BOSS_REWARD
-                self.battles.append({"trainer": self.trainer, "outcome": outcome, "turns": self.battle.turn})
+                self.battles.append({"trainer": self.trainer, "outcome": outcome, "turns": self.battle.turn,
+                                     **({"party": self._party_log()} if self.trainer in BOSSES else {})})
                 if outcome == "STUCK":
                     obs, info = self._finish("stuck")
                 else:
@@ -370,7 +415,7 @@ class RunEnv(gym.Env):
                             battle_outcome=outcome, catch_chance=chance)
             else:
                 info["decision"] = "battle"
-        if self.end == "no_badge":
+        if self.end in ("no_badge", "over_cap"):
             reward += NO_BADGE_REWARD
         if not self.end and self.decisions >= self.max_decisions:
             obs, info = self._finish("budget")
@@ -379,17 +424,26 @@ class RunEnv(gym.Env):
         if (self.end == "route_error" and self.restart
                 and (self.runner.at == self.restart_at or len(self.battles) <= 1)):
             self._drop_restart(os.path.join(self.restart_dir, self.restart + ".json"))
-        self.ret += reward
-        terminated = self.end in ("badge", "wipe", "no_badge")
+        terminated = self.end in ("badge", "wipe", "no_badge", "over_cap")
         truncated = self.end in ("budget", "stuck", "route_error")
+        reward += self.gamma * (0.0 if terminated else self.phi) - phi
+        self.ret += reward
         if self.end:
             info.update(end=self.end, outcome=self.end, decisions=self.decisions, battles=self.battles, run_return=self.ret,
                         route_step=self.runner.at, route_steps=len(self.runner.route), heals=self.runner.heals,
                         caught=len(self.run.caught_lines), dead=len(self.run.dead), routes=dict(self.run.routes),
                         location=tuple(gen4.read_location(self.nds)[:3]), state=self.start,
-                        boss_fights=sum(b["trainer"] in BOSSES for b in self.battles), **self._caught_at_end())
+                        boss_fights=sum(b["trainer"] in BOSSES for b in self.battles),
+                        boss_parties=[b["party"] for b in self.battles if "party" in b], **self._caught_at_end())
         self._show_run(obs, info)
         return obs, reward, terminated, truncated, info
+
+    def _party_log(self) -> list:
+        """The party of the battle that just ended, for the logs: each Pokémon's species, level,
+        and whether it was caught on this run or is the starter."""
+        return [[romdata.species_name(m.species), m.level,
+                 "caught" if nuzlocke.line_of(m.species) in self.run.caught_lines else "starter"]
+                for m in self.battle.snap.player]
 
     def _caught_at_end(self) -> dict:
         """For the logs as the run ends: the Pokémon caught on it still alive, and the highest

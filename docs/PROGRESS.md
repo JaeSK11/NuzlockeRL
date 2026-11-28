@@ -3455,3 +3455,105 @@ fight: a lone starter over his cap of 16 can't fight him.
 |---|---|---|
 | 5 of runs12's first 8 runs ended in a route error at step 71 | Leaving the mine by its west door, the walk to heal ended facing the signboard, and walking into it opened its text, which the route took for a story scene | `reading_sign`; the route reads a sign's text through and walks on; a test |
 | The mine grind's test and probe passed | They started on the mine floor at full HP, and left by the middle door | The new test leaves by the west door, as a hurt party does |
+
+## 64. The cap end, a team score, and runs13 (2026-11-28)
+
+Goal: get the agent to keep a team. runs12 had flattened out, and the
+user asked to build NEXT_PHASE 3.11 i to m and train again.
+
+**Where runs12 stopped.** From update 1051 to 1170, after the sign fix
+(§63), runs12 played 1,079 runs: 644 wipes, 433 "no_badge" and 2 route
+errors. It caught 72 Pokémon, and one run ended with a catch alive. It
+fought Roark 8 times and lost each time. It threw a ball at 4.2% of its
+chances. It used Run 2,413 times and gave 4,130 Rare Candies. Mean return
+stayed near 170. The agent had learned to carry a lone starter as far as
+it could, and that starter reached Roark's tile over his cap and ended
+the run there with no fight.
+
+**i. The cap end.** A run now ends at the first event, such as a battle
+start, a PC or a candy choice, where no living Pokémon in the party or the
+PC is at or under the cap. Roark would turn down every party it could
+make, so the run can't win. It ends "over_cap" and is terminated. It pays
+`NO_BADGE_REWARD`, like a run that reaches Roark over the cap. The new
+part is that it ends then, not 40 steps later, so the trainer wins after
+it are no longer paid. A restart state with no living Pokémon at or under
+the cap is dropped when picked, and the run starts fresh. runs12's pool
+holds many of these.
+
+**j. The team score.** Each decision also pays γΦ(s′) − Φ(s). Φ is 50 ×
+the sum of level ÷ cap over the living Pokémon at or under the cap, and 0
+once a run is terminated. γ is the learner's, 0.999 for runs, which
+`train_ppo.py` now passes to the env. Φ is read at each event, and holds
+in between, so a battle's decisions each pay (γ − 1)Φ, at most −0.05 per
+Pokémon. A catch pays at once what it adds to the team. A Pokémon that
+dies or passes the cap takes back what it earned. In theory this form of
+shaping leaves the best policy as it was (Ng, Harada and Russell 1999).
+It only pays sooner what the run pays anyway, so it can't be farmed.
+`CATCH_REWARD` stays 50.
+
+**k. No Rare Candy past the cap.** A candy is masked for a Pokémon at the
+cap, as the rules mask the rest. Before there was a cap, the limit was
+level 100.
+
+**l. The logs.** A candy's pick is now `candy_starter` or `candy_caught`,
+not `candy_used`. Each boss battle records its party, as species, level,
+and caught or starter, under `boss_parties` in the run's end and in the
+metrics.
+
+**m. The catch odds.** The observation gains one value at its end:
+the odds that a ball thrown now catches the wild Pokémon, 0 where none may
+be thrown. They come from the Gen 4 formula, with the species' catch rate
+read from the hack's ROM, the first ball in the pocket, the foe's HP and
+its status. The formula is `battle_env.catch_odds`. Balls whose bonus
+depends on the battle, such as Net, Dusk or Quick, count 1. In this hack
+Starly, Bidoof, Shinx and Geodude all have the top catch rate of 255. A
+Poké Ball at full HP catches them a third of the time, and at 1 HP 97% of
+the time. Zubat's rate is 117. The observation is now 1,835 values.
+
+**Cost.** Reading the party and the PC at each event takes about 7 ms, and
+a battle takes seconds to emulate.
+
+**Tests.** New tests cover these:
+- `past_cap` and `team_score`;
+- a lone Turtwig that reaches 17 ends its run "over_cap", and pays −50 for
+  the team score along with the end's pay;
+- a restart over the cap is dropped, and the run starts fresh;
+- a candy is masked at the cap and allowed under it;
+- the team score at a catch;
+- Roark's battle logs its party;
+- the catch odds, both the formula and the value in the observation.
+
+Five existing tests changed:
+- The candy test gave a candy to a Pokémon at 16, since the fainted
+  fixture's party is at levels 16 to 20. It now lowers that Pokémon to 12
+  first.
+- The catch test expected exactly the catch reward, and now adds the
+  team score.
+- Three route tests play parties at levels 29 to 31, so each ran into
+  the new cap end at its first battle. They test the grind and the heal
+  trips, not the cap, so they now play with no level caps
+  (`nuzlocke.Rules(level_caps=())`).
+
+**runs13** started 2026-11-28 at 14:02. It trains from runs12's checkpoint
+at update 1170, widened to 1,835 observation values. It has runs12's
+flags and a copy of its 466 restart states. In its first update, 5 of 8
+runs ended "over_cap", at a mean route step of 29, against about 74 in
+runs12's last update.
+- Return will fall: runs that carry a lone starter now end near step 40,
+  not at 79.
+- Judge it by caught Pokémon alive at a run's end, above 0, and by Roark
+  fights from parties of more than one (`boss_parties`).
+- Stop rule (NEXT_PHASE 3.11): if both stay flat for about 50 updates,
+  the wall is Barry's second team. The next work is then the route before
+  him, not training.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| runs12 flattened out with a lone starter | A starter over the cap could play on to Roark's tile, and every trainer win on the way paid | The run ends once no living Pokémon is at or under the cap (i) |
+| No catch was ever worth keeping alive | A catch paid at the catch, and only at the catch | The team score pays for each living Pokémon's level up to the cap, and takes it back at its death (j) |
+| Candies went to the starter past the cap | Only level 100 masked a candy | A candy is masked at the cap (k) |
+| runs12's 8 Roark fights couldn't be told apart | The logs kept no boss party, and no candy recipient | `boss_parties`, and `candy_starter` or `candy_caught` (l) |
+| The agent saw HP and status, but not what they do to a throw | Nothing in the observation tied them to the odds | The catch odds, from the Gen 4 formula (m) |
+| Restart states saved by runs12 can be over the cap | They were saved before the cap end | One with no living Pokémon at or under the cap is dropped when picked |
+| Three route tests failed under the cap end | Their parties were far over the cap | They play with no level caps |
+| The candy test used a Pokémon at the cap | The fixture's party is at 16 to 20 | The test lowers it to 12 first |

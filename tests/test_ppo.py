@@ -411,11 +411,14 @@ def test_episode_stats_split_faints_by_strength_and_flag_results_the_game_contra
     assert _tally({"pick": "ball", "battle_outcome": "CAUGHT", "catch_chance": True}) == {"pick.ball": 1, "catch_battle.CAUGHT": 1}
     assert _tally({"battle_outcome": "WON", "catch_chance": False}) == {}
     assert stats["catch_battles"] == {} and "boss_fights" not in stats
-    ends = [dict(eps[0], tally={"catch_battle.CAUGHT": 2}, caught_alive=1, caught_level=9, boss_fights=1),
-            dict(eps[1], caught_alive=0, caught_level=0, boss_fights=0)]
+    party = [["Shinx", 16, "caught"], ["Turtwig", 16, "starter"]]
+    ends = [dict(eps[0], tally={"catch_battle.CAUGHT": 2}, caught_alive=1, caught_level=9, boss_fights=1,
+                 boss_parties=[party]),
+            dict(eps[1], caught_alive=0, caught_level=0, boss_fights=0, boss_parties=[])]
     run = episode_stats(ends)
     assert run["catch_battles"] == {"CAUGHT": 2}
     assert (run["mean_caught_alive"], run["max_caught_level"], run["boss_fights"]) == (0.5, 9, 1)
+    assert run["boss_parties"] == [party] and "boss_parties" not in stats
     assert stats["result_mismatches"] == 1, "a WON the game recorded as a loss; STUCK has no result to check"
 
 

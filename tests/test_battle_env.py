@@ -344,15 +344,32 @@ def test_run_ends_a_wild_battle_and_is_masked_in_a_trainer_battle():
     assert term and info["outcome"] == "FLED" and info["pick"] == "run" and reward == 0
 
 
+def test_the_catch_odds_follow_the_foes_hp_and_status_and_the_ball():
+    """catch_odds, the Gen 4 formula: about a third at full HP for a catch rate of 255 and a
+    Poké Ball, more for a lower HP, a status or a better ball."""
+    import dataclasses
+    rate = romdata.species(BIDOOF).catch_rate
+    full = gen4.Mon(pid=0, checksum_ok=True, species=BIDOOF, level=3, hp=20, max_hp=20)
+    odds = battle_env.catch_odds
+    assert rate == 255 and odds(full, POKE_BALL) == pytest.approx(1 / 3, abs=0.01)
+    low, asleep = dataclasses.replace(full, hp=1), dataclasses.replace(full, hp=1, status=0x02)
+    paralyzed = dataclasses.replace(full, status=0x40)
+    assert odds(full, POKE_BALL) < odds(paralyzed, POKE_BALL) < odds(low, POKE_BALL) < odds(asleep, POKE_BALL) == 1.0
+    assert odds(full, POKE_BALL) < odds(full, 3) < odds(full, 2) < odds(full, MASTER_BALL) == 1.0   # Great, Ultra, Master
+
+
 @needs_rom
 def test_a_ball_is_offered_only_when_the_caller_allows_a_catch():
     path = scenario_state("catch_bidoof")
     e = BattleEnv([path], ROM)
-    _, info = e.reset(seed=1)
-    assert not info["action_mask"][battle_env.BALL_ACTION]
+    obs, info = e.reset(seed=1)
+    assert not info["action_mask"][battle_env.BALL_ACTION] and field(obs, "catch_odds")[0] == 0
     e.reset(seed=1, options={"catch": True})
     set_first_ball(e, POKE_BALL, 5)
     assert e._can_throw()
+    foe = e.snap.enemy[e.snap.enemy_active]
+    odds = battle_env.catch_odds(foe, POKE_BALL)
+    assert odds > 0 and field(e._obs(), "catch_odds")[0] == pytest.approx(odds)
     for bag in ("bag", "bagBattle"):
         for k in range(15):
             e.nds.memory.write_u32(False, e.addrs[bag] + 4 * sum(n for _, n in gen4.BAG_POCKETS[:6]) + 4 * k, 0)

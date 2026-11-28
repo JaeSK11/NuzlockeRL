@@ -223,7 +223,8 @@ class Collector:
                                      "length": self.lengths.pop(env), "faints": self.faints.pop(env),
                                      "tally": dict(self.tallies.pop(env)), "result_mask": info.get("result_mask"),
                                      "route_step": info.get("route_step"), "error": info.get("error"),
-                                     **{k: info[k] for k in ("caught_alive", "caught_level", "boss_fights") if k in info}})
+                                     **{k: info[k] for k in ("caught_alive", "caught_level", "boss_fights", "boss_parties")
+                                        if k in info}})
             self.pending[env] = (obs[row], mask[row], action[row].item(), logp[row].item(), value[row].item())
         return action.numpy()
 
@@ -283,7 +284,8 @@ def episode_stats(episodes: list) -> dict:
     kind (picks) and by move (moves), faints of the ace and of the others per episode, moves
     run out of PP, how battles where a ball could be thrown ended (catch_battles), and episodes
     whose outcome the game's own result contradicts. For runs, also the caught Pokémon alive at
-    the end, the highest level a caught one reached, and the boss battles fought."""
+    the end, the highest level a caught one reached, and the boss battles fought, with each
+    one's party."""
     def summary(eps):
         tally = sum((collections.Counter(e.get("tally", {})) for e in eps), collections.Counter())
         return {"episodes": len(eps),
@@ -306,6 +308,8 @@ def episode_stats(episodes: list) -> dict:
                     "max_caught_level": max(e["caught_level"] for e in ends),
                     "boss_fights": sum(e["boss_fights"] for e in ends)}
                    if (ends := [e for e in eps if e.get("boss_fights") is not None]) else {}),
+                **({"boss_parties": parties}      # [species, level, caught or starter] of each boss battle's party
+                   if (parties := [p for e in eps for p in e.get("boss_parties", ())]) else {}),
                 **({"errors": dict(collections.Counter(errors))}      # why runs ended route_error
                    if (errors := [e["error"] for e in eps if e.get("error")]) else {})}
     if not episodes:

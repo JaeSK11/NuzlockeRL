@@ -463,12 +463,54 @@ each run to the decisions. In order:
         further than step 38 of 80. Since §61 the agent and the scripted
         player can run from wild battles, use Rare Candies and give held
         items, and the scripted rules handle Bide and feed a weak catch.
-        Next: rerun the scripted player with them.
-      - **i. The cap when it's broken.** End a run once no living Pokémon
-        is at or under the cap. The user's call (§60): yes, but only once
-        a team can live to Roark, so after item h. Pokémon in the PC count
-        as living, and restart states that hold a lone starter over the cap
-        are dropped, or many episodes would start already lost.
+        In 17 more scripted runs (§62), none got past step 40, Barry's
+        second team. The user chose to train anyway (§63). No run,
+        scripted or trained, has yet shown that a team can reach the badge.
+      - **i. The cap when it's broken.** End a run once no living Pokémon,
+        in the party or the PC, is at or under the cap. §60 put this after
+        item h. runs12 (§63) shows it can't wait. Given Run, candies, held
+        items and the team grinds, the agent used them all on a lone
+        starter. In 1,007 runs it caught 61 Pokémon, and none was alive at
+        its run's end. About 40% of runs reached Roark's tile with only a
+        starter over the cap, and ended there with no fight. A third
+        review (2026-11-28) says to make the change now. Restart states
+        whose living Pokémon are all over the cap are dropped when picked,
+        or many episodes would start already over. Built (§64).
+      - **j. A team score** (potential-based shaping; Ng, Harada and
+        Russell 1999). Each decision also pays γΦ(s′) − Φ(s). Φ is K times
+        the sum of level ÷ cap over the living Pokémon, in the party or
+        the PC, at or under the cap, and 0 once the run ends. A catch pays
+        a little, training it toward the cap pays as it grows, and its
+        death, or a step over the cap, takes back all it earned. Shaping of
+        this form leaves the best policy as it was, so it can't be farmed.
+        The catch reward can: it pays at the catch whether or not the
+        Pokémon is ever of use. K is 50, so a Pokémon trained to the cap
+        is worth what a catch is. `CATCH_REWARD` stays at 50, since it is
+        what gets throws tried at all (§50 to §56). Built (§64).
+      - **k. No Rare Candy past the cap.** Mask a candy that would take a
+        Pokémon over the cap. It is a rule as a mask, like the others, with
+        no reward. This project ends at Roark, and a candy past 16 is no
+        use against him. Built (§64).
+      - **l. Log who gets each candy, and who fights Roark.** A candy's
+        pick names the starter or a catch. Each boss battle records the
+        party: species, level, and caught or starter. runs12's 8 Roark
+        fights can't be told apart now. Built (§64).
+      - **m. The catch odds in the observation.** The agent sees the wild
+        Pokémon's HP and status, but nothing tells it they set the odds.
+        It throws at about 4% of its chances, too few to learn that from.
+        Append the odds of the next throw: the Gen 4 formula, from the
+        species' catch rate in the ROM, the ball, the HP and the status. A
+        player sees the same HP bar and status, and knows the rule. It adds
+        no reward. The checkpoint is widened for it. Built (§64).
+      - **runs13** builds i to m and trains from runs12's newest
+        checkpoint, widened for m. Started 2026-11-28 (§64).
+        - Return will fall, since lone-starter runs now end near step 40,
+          not 79. Don't judge by return.
+        - Judge by two numbers: caught Pokémon alive at a run's end, above
+          0, and Roark fights from parties of more than one.
+        - Stop rule: if both stay flat for about 50 updates (about 9
+          hours), the wall is Barry's second team. The next work is then
+          the route before him, not training.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
@@ -477,6 +519,12 @@ each run to the decisions. In order:
         Distillation), since the gap is one action at known states and it
         adds a reward; and RUDDER, since the catch reward already pays at
         the catch. The masks stay as they are, as Huang and Ontañón back.
+        Nor a reward at checkpoints before Roark by team size, the user's
+        question (§64): the team score in j already pays for a team at
+        every point. A one-off checkpoint reward stays paid when the team
+        dies after it, and it pays for how many, not how strong. If the
+        agent still keeps no team after runs13, the lever is e, starts near
+        Roark with a caught team, not another reward.
 4. **Roark's real fight.** Effects in the observation (roadmap step 1):
    Stealth Rock, Light Screen, Sand Tomb's trapping, and Curse. Runs reach
    Roark without them, but the agent then fights him blind to those effects.

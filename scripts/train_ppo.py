@@ -60,15 +60,15 @@ def main():
     if not guard.paths:
         print("no CPU temperature sensor found; running without the thermal guard")
     guard.start()
+    gamma = args.gamma or (0.999 if args.runs else ppo.Config.gamma)
     if args.runs:
         restarts = os.path.abspath(os.path.join(args.run_dir, "restarts"))
         env_fns = [functools.partial(RunEnv, restart_dir=restarts, restart_share=args.restart_share,
-                                     catch_restart_share=args.catch_restart_share)
+                                     catch_restart_share=args.catch_restart_share, gamma=gamma)   # the team score's discount
                    for _ in range(args.envs)]
     else:
         states = [os.path.abspath(s) for s in args.states]
         env_fns = [functools.partial(BattleEnv, states) for _ in range(args.envs)]
-    gamma = args.gamma or (0.999 if args.runs else ppo.Config.gamma)
     cfg = ppo.Config(rollout=args.rollout, lr=args.lr, ent_coef=args.ent_coef, ball_ent_coef=args.ball_ent_coef,
                      ball_action=BALL_ACTION, checkpoint_every=args.checkpoint_every, gamma=gamma)
     decisions = ppo.train(env_fns, args.run_dir, args.total_decisions, args.seed, cfg, guard)

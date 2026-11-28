@@ -55,6 +55,12 @@ def lone_turtwig(tmp_path, level=7, hp=None, species=387, moves=None, exp=None, 
     return path
 
 
+# No level caps, so a party far over Roark's cap still plays: tests of the route, not the cap.
+def no_caps():
+    import nuzlocke
+    return nuzlocke.Rules(level_caps=())
+
+
 def take_all(env, info):
     """Answer each PC choice with "take along", the lead with the party's first, and each bag
     choice with none, so the party stays as it is."""
@@ -188,6 +194,16 @@ def test_before_roark_the_party_heals_and_leaves_the_pokemon_over_his_cap(tmp_pa
     assert party[0].pid in [m.pid for m in gen4.read_box(env.nds, 0) if m]
 
 
+def test_the_cap_end_and_the_team_score():
+    """past_cap: no living Pokémon at or under the cap. team_score: TEAM_SCORE x the sum of
+    level / cap over those at or under it."""
+    import run_env as RE
+    assert RE.past_cap([17, 20], 16) and not RE.past_cap([17, 16], 16)
+    assert not RE.past_cap([], 16) and not RE.past_cap([17], None)       # no party yet; no cap left
+    assert RE.team_score([8, 16, 17], 16) == pytest.approx(RE.TEAM_SCORE * 1.5)   # over the cap counts nothing
+    assert RE.team_score([8], None) == 0
+
+
 def test_the_pc_rules():
     """pc_options: (may take along, may leave in the PC) for the k-th living Pokémon."""
     import run_env as RE
@@ -262,6 +278,22 @@ def test_before_roark_a_lone_pokemon_over_his_cap_stays_and_the_agent_picks_from
     assert {party[0].pid, party[1].pid} <= {m.pid for m in gen4.read_box(env.nds, 0) if m}
 
 
+def fainted_with_level(tmp_path, k, level):
+    """The fainted fixture with its k-th Pokémon at `level`."""
+    import pynds
+    import romdata as R
+    import scenario
+    nds = pynds.PyNDS(ROM)
+    nds.load_state_from_file(FAINTED)
+    nds.tick(2)
+    party = scenario.read_party_data(nds)
+    party[k]["level"], party[k]["exp"] = level, R.exp_for_level(party[k]["species"], level)
+    scenario.write_party(nds, party)
+    path = str(tmp_path / "fainted_with_level.state")
+    nds.save_state_to_file(path)
+    return path
+
+
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")
 def test_a_fainted_pokemon_stays_in_the_pc_and_is_never_offered():
     import run_env as RE
@@ -302,13 +334,14 @@ def test_after_the_pc_choice_the_agent_picks_the_lead():
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")
-def test_after_the_nurse_the_agent_uses_rare_candies_and_gives_held_items():
+def test_after_the_nurse_the_agent_uses_rare_candies_and_gives_held_items(tmp_path):
     """The bag after a heal, worked by its menus (bag.py): a Rare Candy for each party Pokémon the
-    agent picks until it stops, then each held item for the one it picks, or for none."""
+    agent picks until it stops, then each held item for the one it picks, or for none. The
+    Lucario, second after the PC choice, is under the cap, so a candy is allowed for it."""
     import battle_env as BE
     import route
     import run_env as RE
-    env = RE.RunEnv(start_state=FAINTED, route_actions=[("heal",)])
+    env = RE.RunEnv(start_state=fainted_with_level(tmp_path, 2, 12), route_actions=[("heal",)])
     _, info = env.reset(seed=0)
     while info["decision"] in ("pc", "lead"):
         _, _, _, _, info = env.step(0)
@@ -316,7 +349,7 @@ def test_after_the_nurse_the_agent_uses_rare_candies_and_gives_held_items():
     assert info["decision"] == "candy" and info["action_mask"][BE.BAG_DONE]
     assert route.bag_count(env.nds, BE.RARE_CANDY) == 10
     obs, _, _, _, info = env.step(1)
-    assert info["pick"] == "candy_used" and info["decision"] == "candy"
+    assert info["pick"] == "candy_starter" and info["decision"] == "candy"     # not caught on this run
     assert obs[BE.OBS_SLICES["candy"]][0] == 1 and obs[BE.OBS_SLICES["candies_left"]][0] == pytest.approx(0.9)
     obs, _, _, _, info = env.step(BE.BAG_DONE)
     assert info["pick"] == "candy_none" and info["decision"] == "hold"
@@ -329,6 +362,19 @@ def test_after_the_nurse_the_agent_uses_rare_candies_and_gives_held_items():
     after = gen4.read_party(env.nds)
     assert after[1].level == before[1].level + 1 and after[0].item == BE.HOLD_ITEMS[0]
     assert route.bag_count(env.nds, BE.RARE_CANDY) == 9 and route.bag_count(env.nds, BE.HOLD_ITEMS[1]) == 1
+
+
+@pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")
+def test_no_rare_candy_takes_a_pokemon_past_the_cap(tmp_path):
+    """The fixture's living Pokémon are at Roark's cap of 16 or over it, but one at 15."""
+    import run_env as RE
+    env = RE.RunEnv(start_state=fainted_with_level(tmp_path, 3, 15), route_actions=[("heal",)])
+    _, info = env.reset(seed=0)
+    while info["decision"] in ("pc", "lead"):
+        _, _, _, _, info = env.step(0)
+    levels = [m.level for m in gen4.read_party(env.nds)]
+    assert info["decision"] == "candy" and levels == [17, 16, 15, 16, 16]
+    assert info["action_mask"][:len(levels)].tolist() == [False, False, True, False, False]
 
 
 @needs_entrance
@@ -366,7 +412,8 @@ def test_grinding_goes_on_until_every_party_pokemon_has_the_level(tmp_path):
     scenario.write_party(nds, party)
     path = str(tmp_path / "under_and_over.state")
     nds.save_state_to_file(path)
-    env = RE.RunEnv(start_state=path, route_actions=[("grind", 30, route.ROUTE202_GRASS, route.SANDGEM_HEAL)])
+    env = RE.RunEnv(start_state=path, route_actions=[("grind", 30, route.ROUTE202_GRASS, route.SANDGEM_HEAL)],
+                    rules=no_caps())
     obs, info = env.reset(seed=0)
     assert info["decision"] == "battle" and env.trainer == 0          # Garchomp is over 30, Gyarados isn't
     info = play_out(env, info)
@@ -406,6 +453,25 @@ def test_past_darius_the_party_trains_to_roarks_cap_in_the_mine(tmp_path):
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")
+def test_roarks_battle_logs_its_party():
+    """Each boss battle records its party for the logs: species, level, and caught or starter."""
+    import romdata as R
+    import route
+    import run_env as RE
+    env = RE.RunEnv(start_state=BEFORE_ROARK, route_actions=route.ROUTE[-2:])        # talk to Roark, and yes
+    _, info = env.reset(seed=0)
+    assert info["decision"] == "battle" and env.trainer == route.ROARK
+    party = gen4.read_party(env.nds)
+    env.run.caught(party[1].species)                                    # as if the second had been caught
+    info = play_out(env, info)
+    assert info["boss_fights"] == 1 and info["end"] in ("badge", "wipe")
+    (logged,) = info["boss_parties"]
+    assert [kind for _, _, kind in logged] == ["starter", "caught"] + ["starter"] * (len(party) - 2)
+    assert [name for name, _, _ in logged] == [R.species_name(m.species) for m in party]
+    assert all(level >= m.level for (_, level, _), m in zip(logged, party))
+
+
+@pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")
 def test_a_sign_walked_into_is_read_and_the_walk_goes_on():
     """A party hurt in the gym goes to heal as soon as it enters the mine: out by the west door
     it came in by, then one step up to the signboard above it, which opens its text. The walk
@@ -430,10 +496,10 @@ def test_a_restart_in_a_walk_heals_after_its_battle(tmp_path):
     start = lone_turtwig(tmp_path, level=30, hp=30)                   # under half its HP, and sure to win
     saves = tmp_path / "restarts"
     saves.mkdir()
-    env = RE.RunEnv(start_state=start, route_actions=walks, restart_dir=str(saves))
+    env = RE.RunEnv(start_state=start, route_actions=walks, restart_dir=str(saves), rules=no_caps())
     obs, info = env.reset(seed=0)
     assert info["decision"] == "battle" and env.trainer == 0 and len(list(saves.glob("*.json"))) == 1
-    env = RE.RunEnv(start_state=start, route_actions=walks, restart_dir=str(saves), restart_share=1.0)
+    env = RE.RunEnv(start_state=start, route_actions=walks, restart_dir=str(saves), restart_share=1.0, rules=no_caps())
     obs, info = env.reset(seed=0)
     assert info["restart"] and env.runner.heals == 0
     while len(env.battles) == 0:
@@ -449,7 +515,7 @@ def test_a_heal_trip_after_tristan_goes_around_natalie(tmp_path):
     import route
     import run_env as RE
     acts = [("walk", route.ROUTE202_GRASS[0]), ("walk", (170, 815)), ("mend", route.ROUTE202_HEAL)]
-    env = RE.RunEnv(start_state=lone_turtwig(tmp_path, level=30, hp=60), route_actions=acts)
+    env = RE.RunEnv(start_state=lone_turtwig(tmp_path, level=30, hp=60), route_actions=acts, rules=no_caps())
     obs, info = env.reset(seed=0)
     info = play_out(env, info)
     assert env.runner.heals == 1 and info["end"] == "no_badge"
@@ -474,6 +540,48 @@ def test_a_run_that_ends_without_the_badge_is_paid_as_a_loss(tmp_path, monkeypat
 
 
 @needs_entrance
+def test_a_lone_pokemon_past_the_cap_ends_the_run(tmp_path, monkeypatch):
+    """With no living Pokémon left at or under Roark's cap he would turn down every party, so
+    the run ends as it passes the cap, paid as a run without the badge. The team score takes
+    back what the Pokémon had earned at the cap."""
+    import romdata as R
+    import route
+    import run_env as RE
+    monkeypatch.setattr(RE, "NO_BADGE_REWARD", -1000.0)
+    start = lone_turtwig(tmp_path, level=16, exp=R.exp_for_level(387, 17) - 1)
+    env = RE.RunEnv(start_state=start, route_actions=[("grind", 18, route.ROUTE202_GRASS, route.SANDGEM_HEAL)])
+    obs, info = env.reset(seed=0)
+    assert info["decision"] == "battle" and env.phi == pytest.approx(RE.TEAM_SCORE)   # at the cap: worth a catch
+    rewards, done = [], False
+    while not done:
+        obs, reward, term, trunc, info = env.step(first_move(info))
+        rewards.append(reward)
+        done = term or trunc
+    assert info["end"] == "over_cap" and term and len(env.battles) == 1
+    assert gen4.read_party(env.nds)[0].level == 17
+    assert rewards[-1] < -1000 - RE.TEAM_SCORE + 10 and all(r > -1 for r in rewards[:-1])
+    assert info["run_return"] == pytest.approx(sum(rewards))
+
+
+@needs_entrance
+def test_a_restart_with_no_pokemon_under_the_cap_is_dropped(tmp_path, monkeypatch):
+    """Restart states saved before the cap end (runs12's) can hold a run already over the cap:
+    one picked is dropped, and the run starts fresh."""
+    import route
+    import run_env as RE
+    start, restarts = lone_turtwig(tmp_path, level=17), tmp_path / "restarts"
+    grind = [("grind", 18, route.ROUTE202_GRASS, route.SANDGEM_HEAL)]
+    monkeypatch.setattr(RE, "past_cap", lambda levels, cap: False)      # as runs were before the cap end
+    RE.RunEnv(start_state=start, route_actions=grind, restart_dir=str(restarts)).reset(seed=0)
+    assert len(list(restarts.glob("*.json"))) == 1
+    monkeypatch.undo()
+    env = RE.RunEnv(start_state=start, route_actions=grind, restart_dir=str(restarts), restart_share=1.0)
+    env.reset(seed=0)
+    assert env.start == "fresh" and not list(restarts.iterdir())
+    assert env.end == "over_cap"                                        # the fresh start is over the cap too
+
+
+@needs_entrance
 def test_a_catch_is_paid_and_the_rules_mask_a_second_one_on_the_route(tmp_path, monkeypatch):
     """The rules, not the agent, keep catches to one per route: after Route 202's first wild
     Pokémon is caught, the ball is masked in the route's next wild battle, balls or not."""
@@ -488,15 +596,18 @@ def test_a_catch_is_paid_and_the_rules_mask_a_second_one_on_the_route(tmp_path, 
     for bag in ("bag", "bagBattle"):                                  # five Master Balls (item 1), first in it
         env.nds.memory.write_u16(False, env.battle.addrs[bag] + off, 1)
         env.nds.memory.write_u16(False, env.battle.addrs[bag] + off + 2, 5)
+    phi = env.phi
+    assert phi == pytest.approx(RE.TEAM_SCORE * 7 / 16)                # the Turtwig, level 7 of Roark's 16
     obs, reward, term, trunc, info = env.step(BE.BALL_ACTION)
-    assert env.battles[-1]["outcome"] == "CAUGHT" and reward == pytest.approx(1000.0)
+    caught = gen4.read_party(env.nds)[1]                                # second in the party
+    assert env.phi == pytest.approx(RE.TEAM_SCORE * (7 + caught.level) / 16)   # the catch joins the team score
+    assert env.battles[-1]["outcome"] == "CAUGHT" and reward == pytest.approx(1000.0 + env.gamma * env.phi - phi)
     assert (info["pick"], info["battle_outcome"], info["catch_chance"]) == ("ball", "CAUGHT", True)  # the last throw is logged
     assert len(env.run.caught_lines) == 1 and "Route 202" in env.run.routes
     info = take_all(env, info)
     assert info["decision"] == "battle" and env.trainer == 0
     assert gen4.read_bag(env.nds, env.battle.addrs, from_battle=True)["balls"], "balls are left"
     assert not env.battle.catch_allowed and not info["action_mask"][BE.BALL_ACTION]
-    caught = gen4.read_party(env.nds)[1]                                # second in the party
     info = play_out(env, info)
     assert info["caught_level"] >= caught.level and info["caught_alive"] == (caught.pid not in env.run.dead)
 
