@@ -3557,3 +3557,72 @@ runs12's last update.
 | Restart states saved by runs12 can be over the cap | They were saved before the cap end | One with no living Pokémon at or under the cap is dropped when picked |
 | Three route tests failed under the cap end | Their parties were far over the cap | They play with no level caps |
 | The candy test used a Pokémon at the cap | The fixture's party is at 16 to 20 | The test lowers it to 12 first |
+
+## 65. A fourth review: the catch reward in the team score, a bench before the mine grind, and runs14 (2026-11-28)
+
+Goal: act on a fourth review of §64. It found the build sound, but one of
+runs13's two watch numbers could not move, and the catch reward of 50
+could still be farmed.
+
+**runs13's 10 updates** (1171 to 1180, 128 runs): 104 ended "over_cap"
+and 24 in a wipe. The mean route step fell to about 30. No run ended with
+a caught Pokémon alive. Roark was fought 3 times, each by a lone catch at
+level 7 or 8: a Shinx twice and a Cubone once. The agent threw 2 balls at
+477 chances and caught 1 Pokémon. It gave 524 Rare Candies to the starter
+and 1 to a catch, and used Run 478 times.
+
+**The stuck watch number.** "Caught Pokémon alive at a run's end" can no
+longer rise above 0, save in rare cases. A run that ends "over_cap" has
+no living Pokémon at or under the cap, so a caught one alive there is
+over it. A wipe leaves alive only those in the PC. Those two endings were
+all 128 runs. The stop rule would have fired on a number that can't move.
+Each run now logs `team`: the living Pokémon at or under the cap, its
+mean over the run's events. The metrics show `mean_team`. A lone starter
+under the cap reads about 1, a little under in a fresh run, whose
+starter choice counts 0. So `mean_team` rises above 1 only when a team
+is kept.
+
+**The catch reward could be farmed.** A level-5 catch paid 50, and about
+16 more through the team score. Its death took back only the 16, so
+"catch it and let it die" still netted about 50. The user chose to pay
+the catch reward through the team score instead. Each living caught
+Pokémon at or under the cap now adds `CATCH_REWARD` to phi, besides its
+level's share. A catch still pays about 66 at once, which keeps throws
+tried. Its death, or a step over the cap, now takes all of it back. Cutting
+the reward to 0 was the review's option. It would have paid only about 16
+at a catch, with throws already at about 1% of the chances.
+
+**The mine grind trained the wrong Pokémon.** The Roark restart states
+all held a lone Shinx at level 8 in the party, and an Infernape at 35 to
+42 in the PC. A Pokémon gains experience only in the battles it is sent
+into. In the mine grind, the over-cap Infernape led every battle. It
+took no damage, so no heal trip came, and the grind stopped at its limit
+of 60 battles. The mend before Roark then benched the Infernape, and the
+untrained Shinx fought him alone. The user chose to bench first. A mend
+with Roark's cap now comes before the grind, and the grind's own heal
+trip uses the cap too. So a Pokémon over the cap goes to the PC while one
+at or under it lives. It would be benched at Roark anyway; this only
+changes who gets the grind's experience. The new route step moves every
+later step by one, so restart states saved from step 71 on are dropped
+when picked.
+
+**On process.** §64 changed five things at once, two of them rewards, so
+runs13 can't say which helped. From here, one thing changes at a time.
+
+**runs14** started 2026-11-28 at 16:09, from runs13's checkpoint at
+update 1180, with the same flags and a copy of runs13's 430 restart
+states. A new run directory keeps runs13's numbers apart, since the
+rewards changed.
+
+**Tests.** `past_cap` and `team_score` take (level, caught) pairs, and a
+catch's pay is checked through the team score. The mine grind's test now
+checks that the Pokémon over the cap is in the PC at the grind's first
+battle. The sign test's route slice moved with the new step. The stats
+test covers `mean_team`. A run with a lone Turtwig under the cap logs a
+team of 1.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| A watch number could not move | A run now ends at the cap or in a wipe, and neither leaves a catch alive | `team`, and `mean_team`, the living Pokémon at or under the cap |
+| A catch that died still paid about 50 | The catch reward was paid at the catch, outside the team score | It is paid through the team score, so a death takes it back |
+| A level-8 Shinx fought Roark alone after the grind to his cap | The over-cap starter led every grind battle and took the experience | A mend with the cap before the grind, and the cap in the grind's heal trip |

@@ -195,13 +195,14 @@ def test_before_roark_the_party_heals_and_leaves_the_pokemon_over_his_cap(tmp_pa
 
 
 def test_the_cap_end_and_the_team_score():
-    """past_cap: no living Pokémon at or under the cap. team_score: TEAM_SCORE x the sum of
-    level / cap over those at or under it."""
+    """past_cap: no living Pokémon at or under the cap. team_score: over those at or under it,
+    TEAM_SCORE x level / cap, and CATCH_REWARD for each caught on the run."""
     import run_env as RE
-    assert RE.past_cap([17, 20], 16) and not RE.past_cap([17, 16], 16)
-    assert not RE.past_cap([], 16) and not RE.past_cap([17], None)       # no party yet; no cap left
-    assert RE.team_score([8, 16, 17], 16) == pytest.approx(RE.TEAM_SCORE * 1.5)   # over the cap counts nothing
-    assert RE.team_score([8], None) == 0
+    assert RE.past_cap([(17, False), (20, True)], 16) and not RE.past_cap([(17, False), (16, True)], 16)
+    assert not RE.past_cap([], 16) and not RE.past_cap([(17, False)], None)       # no party yet; no cap left
+    team = [(8, False), (16, True), (17, True)]                                     # over the cap counts nothing
+    assert RE.team_score(team, 16) == pytest.approx(RE.TEAM_SCORE * 1.5 + RE.CATCH_REWARD)
+    assert RE.team_score(team, None) == 0
 
 
 def test_the_pc_rules():
@@ -423,9 +424,9 @@ def test_grinding_goes_on_until_every_party_pokemon_has_the_level(tmp_path):
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")
 def test_past_darius_the_party_trains_to_roarks_cap_in_the_mine(tmp_path):
-    """From Roark's tile, the gym's trainers beaten: back out to Oreburgh Mine, wild battles there
-    until every party Pokémon is at his cap, and back up to him, where the mend leaves the
-    Pokémon over the cap in the PC."""
+    """From Roark's tile, the gym's trainers beaten: back out to Oreburgh Mine, where the Pokémon
+    over his cap goes to the PC first, so the one under it fights the wild battles there until it
+    is at his cap, and back up to him."""
     import pynds
     import romdata as R
     import route
@@ -441,9 +442,11 @@ def test_past_darius_the_party_trains_to_roarks_cap_in_the_mine(tmp_path):
     path = str(tmp_path / "under_cap.state")
     nds.save_state_to_file(path)
     k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
-    env = RE.RunEnv(start_state=path, route_actions=route.ROUTE[k - 3:-2])    # the steps back to the mend before Roark
+    env = RE.RunEnv(start_state=path, route_actions=route.ROUTE[k - 4:-2])    # the steps back to the mend before Roark
     obs, info = env.reset(seed=0)
+    info = take_all(env, info)                                          # the bag stays as it is
     assert info["decision"] == "battle" and gen4.read_location(env.nds).map_id == 198
+    assert [m.species for m in gen4.read_party(env.nds)] == [gyarados["species"]]   # Garchomp is in the PC
     info = play_out(env, info)
     assert info["end"] == "no_badge" and env.runner.heals >= 1
     assert gen4.read_location(env.nds).map_id == 47 and gen4.read_player_tile(env.nds)[:2] == (5, 4)
@@ -479,7 +482,7 @@ def test_a_sign_walked_into_is_read_and_the_walk_goes_on():
     import route
     import run_env as RE
     k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
-    env = RE.RunEnv(start_state=BEFORE_ROARK, route_actions=route.ROUTE[k - 3:k] + [("exit", 45), ("exit", 48)])
+    env = RE.RunEnv(start_state=BEFORE_ROARK, route_actions=route.ROUTE[k - 4:k - 1] + [("exit", 45), ("exit", 48)])
     obs, info = env.reset(seed=0)
     assert env.end == "no_badge" and "error" not in info
     assert gen4.read_location(env.nds).map_id == 48 and gen4.field_task(env.nds) == 0
@@ -536,6 +539,7 @@ def test_a_run_that_ends_without_the_badge_is_paid_as_a_loss(tmp_path, monkeypat
         done = term or trunc
     assert info["end"] == "no_badge" and rewards[-1] < -900 and all(r > -900 for r in rewards[:-1])
     assert (info["state"], info["boss_fights"], info["caught_alive"], info["caught_level"]) == ("fresh", 0, 0, 0)
+    assert info["team"] == 1                                            # the Turtwig, under the cap throughout
     assert info["run_return"] == pytest.approx(sum(rewards))
 
 
@@ -571,7 +575,7 @@ def test_a_restart_with_no_pokemon_under_the_cap_is_dropped(tmp_path, monkeypatc
     import run_env as RE
     start, restarts = lone_turtwig(tmp_path, level=17), tmp_path / "restarts"
     grind = [("grind", 18, route.ROUTE202_GRASS, route.SANDGEM_HEAL)]
-    monkeypatch.setattr(RE, "past_cap", lambda levels, cap: False)      # as runs were before the cap end
+    monkeypatch.setattr(RE, "past_cap", lambda team, cap: False)        # as runs were before the cap end
     RE.RunEnv(start_state=start, route_actions=grind, restart_dir=str(restarts)).reset(seed=0)
     assert len(list(restarts.glob("*.json"))) == 1
     monkeypatch.undo()
@@ -600,8 +604,8 @@ def test_a_catch_is_paid_and_the_rules_mask_a_second_one_on_the_route(tmp_path, 
     assert phi == pytest.approx(RE.TEAM_SCORE * 7 / 16)                # the Turtwig, level 7 of Roark's 16
     obs, reward, term, trunc, info = env.step(BE.BALL_ACTION)
     caught = gen4.read_party(env.nds)[1]                                # second in the party
-    assert env.phi == pytest.approx(RE.TEAM_SCORE * (7 + caught.level) / 16)   # the catch joins the team score
-    assert env.battles[-1]["outcome"] == "CAUGHT" and reward == pytest.approx(1000.0 + env.gamma * env.phi - phi)
+    assert env.phi == pytest.approx(RE.TEAM_SCORE * (7 + caught.level) / 16 + 1000.0)   # the catch joins the team score
+    assert env.battles[-1]["outcome"] == "CAUGHT" and reward == pytest.approx(env.gamma * env.phi - phi)
     assert (info["pick"], info["battle_outcome"], info["catch_chance"]) == ("ball", "CAUGHT", True)  # the last throw is logged
     assert len(env.run.caught_lines) == 1 and "Route 202" in env.run.routes
     info = take_all(env, info)

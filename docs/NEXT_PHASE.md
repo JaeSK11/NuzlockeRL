@@ -511,6 +511,26 @@ each run to the decisions. In order:
         - Stop rule: if both stay flat for about 50 updates (about 9
           hours), the wall is Barry's second team. The next work is then
           the route before him, not training.
+      - **runs14** (§65), after a fourth review. The first of runs13's two
+        numbers can't move: a run now ends at the cap or in a wipe, and
+        neither leaves a caught Pokémon alive, but one in the PC or over the
+        cap. The catch reward could still be farmed, since a catch's death
+        took back only its level's share of the team score. The user's
+        calls: the catch reward is paid through the team score, and a
+        Pokémon over the cap goes to the PC before the mine grind. runs14
+        trains from runs13's newest checkpoint.
+        - Judge by `mean_team`, the living Pokémon at or under the cap,
+          a run's mean over its events. A lone starter reads about 1. Then by
+          the mean route step, which fell to 29 at the cap end, the highest
+          caught level, the share of candies that go to catches
+          (`candy_caught`), and Roark fights from parties of more than one.
+        - Watch Run: a death now costs far more than a wild win pays, and a
+          team that flees every wild battle stays under-levelled.
+        - Stop rule: if `mean_team` and the mean route step stay flat for
+          about 50 updates, the wall is Barry's second team, and the next
+          work is the route before him.
+        - Change one thing at a time from here, so a run can say which
+          change helped.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

@@ -38,13 +38,14 @@ NO_BADGE_REWARD = BE.REWARDS[BE.Event.LOST]
 # only battles later. A lone starter also risks a wipe while it throws: at 10, trying to catch
 # still lost about 2 a battle (PROGRESS §50). At 20 it gained, but the agent threw so rarely that
 # it never learned so (§52). At 50 a catch clearly pays; the rules still allow one per route.
+# Since §65 it is paid through the team score, so a catch's death takes it back.
 CATCH_REWARD = 50.0
 # The team score (NEXT_PHASE 3.11 j; Ng, Harada and Russell 1999): each decision also pays
-# gamma * phi(next) - phi(now). phi is TEAM_SCORE times the sum of level / cap over the living
-# Pokémon at or under the cap, and 0 once the run is over, so a Pokémon trained to the cap is
-# worth a catch, and its death or a step over the cap takes back all it earned. Shaping of this
-# form leaves the best policy as it was: it pays sooner what the run pays anyway, and can't be
-# farmed.
+# gamma * phi(next) - phi(now). phi sums, over the living Pokémon at or under the cap,
+# TEAM_SCORE times level / cap, and CATCH_REWARD for each caught on the run; it is 0 once the run
+# is over. A catch pays at once, and its death or a step over the cap takes back all it earned.
+# Shaping of this form leaves the best policy as it was: it pays sooner what the run pays anyway,
+# and can't be farmed.
 TEAM_SCORE = 50.0
 MAX_DECISIONS = 3000
 RESTARTS_PER_STEP = 20      # restart states kept for each route step; the oldest go first
@@ -65,23 +66,22 @@ def pc_options(levels: list[int], k: int, taken: list[bool], cap: int | None) ->
     return allowed[k] and sum(taken) < scenario.PARTY_SLOTS, sum(taken) > 0 or any(allowed[k + 1:])
 
 
-def living_levels(nds, dead) -> list[int]:
-    """The levels of a run's living Pokémon, in the party and the PC. dead: the PIDs of those
-    that fainted."""
+def living(nds, run: nuzlocke.Run) -> list[tuple[int, bool]]:
+    """(level, caught on the run) of each of a run's living Pokémon, in the party and the PC."""
     party = [m for m in gen4.read_party(nds) if m.hp > 0]
     box = [gen4.decode_mon(scenario.encode_mon(m)) for m in scenario.read_box_data(nds).values()]
-    return [m.level for m in party + box if m.pid not in dead]
+    return [(m.level, nuzlocke.line_of(m.species) in run.caught_lines) for m in party + box if m.pid not in run.dead]
 
 
-def past_cap(levels: list[int], cap: int | None) -> bool:
+def past_cap(team: list[tuple[int, bool]], cap: int | None) -> bool:
     """No living Pokémon is at or under the cap: the boss turns down every party the run can
     make (pc_options), so the run can't win."""
-    return cap is not None and bool(levels) and min(levels) > cap
+    return cap is not None and bool(team) and min(level for level, _ in team) > cap
 
 
-def team_score(levels: list[int], cap: int | None) -> float:
+def team_score(team: list[tuple[int, bool]], cap: int | None) -> float:
     """phi of the team score (TEAM_SCORE)."""
-    return TEAM_SCORE * sum(level / cap for level in levels if level <= cap) if cap else 0.0
+    return sum(TEAM_SCORE * level / cap + CATCH_REWARD * caught for level, caught in team if level <= cap) if cap else 0.0
 
 
 def starter_snapshot() -> BE.Snapshot:
@@ -103,9 +103,10 @@ class RunEnv(gym.Env):
     turn down every party); truncated on the decision budget ("budget"), a battle the env
     couldn't play ("stuck") or a script that couldn't go on ("route_error").
 
-    Rewards: the battle env's in every battle, plus CATCH_REWARD for each catch, BOSS_REWARD for
-    each capped boss beaten, NO_BADGE_REWARD when the run ends without the badge at "no_badge" or
-    "over_cap", and the team score (TEAM_SCORE), whose discount is gamma, the learner's.
+    Rewards: the battle env's in every battle, plus BOSS_REWARD for each capped boss beaten,
+    NO_BADGE_REWARD when the run ends without the badge at "no_badge" or "over_cap", and the team
+    score (TEAM_SCORE), whose discount is gamma, the learner's. A catch is paid through the team
+    score.
 
     Restart states, for training only (NEXT_PHASE step 3.10): with restart_dir set, every battle
     a run reaches leaves a state saved as it starts, with the run's bookkeeping beside it. A reset
@@ -142,6 +143,7 @@ class RunEnv(gym.Env):
         self.decisions, self.ret, self.battles, self.end = 0, 0.0, [], None
         self.kind, self.restart, self.starter = None, None, None
         self.phi = 0.0                                  # the team score's phi, as of the last event (_advance)
+        self.team = []                                  # living Pokémon at or under the cap at each event, for the logs
         self.start = "fresh"                            # how the run started, for the logs (see _load_restart)
         resume = self._load_restart() if self.restart_share and self.np_random.random() < self.restart_share else None
         if resume is None:
@@ -194,7 +196,7 @@ class RunEnv(gym.Env):
         r = meta["run"]
         run = nuzlocke.Run(self.rules, routes=dict(r["routes"]), caught_lines=set(r["caught_lines"]),
                            dead=set(r["dead"]), beaten=set(r["beaten"]))
-        if past_cap(living_levels(self.nds, run.dead), run.level_cap()):
+        if past_cap(living(self.nds, run), run.level_cap()):
             self._drop_restart(meta_path)
             return None
         self.run = run
@@ -248,10 +250,11 @@ class RunEnv(gym.Env):
                 return self._finish(e.args[0])
             except route.RouteError as e:
                 return self._finish("route_error", error=str(e))
-            levels = living_levels(self.nds, self.run.dead)
-            if past_cap(levels, self.run.level_cap()):
+            team = living(self.nds, self.run)
+            if past_cap(team, self.run.level_cap()):
                 return self._finish("over_cap")
-            self.phi = team_score(levels, self.run.level_cap())
+            self.phi = team_score(team, self.run.level_cap())
+            self.team.append(sum(level <= (self.run.level_cap() or level) for level, _ in team))
             if event == ("starter",):
                 self.kind = "starter"
                 mask = np.zeros(BE.N_ACTIONS, dtype=bool)
@@ -396,9 +399,8 @@ class RunEnv(gym.Env):
                 for m in self.battle.snap.player:
                     if m.hp == 0:
                         self.run.fainted(m.pid)
-                if outcome == "CAUGHT":
+                if outcome == "CAUGHT":         # paid through the team score, from the next event on
                     self.run.caught(self.battle.snap.enemy[self.battle.snap.enemy_active or 0].species)
-                    reward += CATCH_REWARD
                 if outcome == "WON" and self.trainer in BOSSES:
                     self.run.boss_beaten(BOSSES[self.trainer])
                     reward += BOSS_REWARD
@@ -434,7 +436,8 @@ class RunEnv(gym.Env):
                         caught=len(self.run.caught_lines), dead=len(self.run.dead), routes=dict(self.run.routes),
                         location=tuple(gen4.read_location(self.nds)[:3]), state=self.start,
                         boss_fights=sum(b["trainer"] in BOSSES for b in self.battles),
-                        boss_parties=[b["party"] for b in self.battles if "party" in b], **self._caught_at_end())
+                        boss_parties=[b["party"] for b in self.battles if "party" in b],
+                        team=float(np.mean(self.team)) if self.team else 0.0, **self._caught_at_end())
         self._show_run(obs, info)
         return obs, reward, terminated, truncated, info
 

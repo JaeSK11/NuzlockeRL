@@ -223,7 +223,7 @@ class Collector:
                                      "length": self.lengths.pop(env), "faints": self.faints.pop(env),
                                      "tally": dict(self.tallies.pop(env)), "result_mask": info.get("result_mask"),
                                      "route_step": info.get("route_step"), "error": info.get("error"),
-                                     **{k: info[k] for k in ("caught_alive", "caught_level", "boss_fights", "boss_parties")
+                                     **{k: info[k] for k in ("caught_alive", "caught_level", "boss_fights", "boss_parties", "team")
                                         if k in info}})
             self.pending[env] = (obs[row], mask[row], action[row].item(), logp[row].item(), value[row].item())
         return action.numpy()
@@ -284,8 +284,8 @@ def episode_stats(episodes: list) -> dict:
     kind (picks) and by move (moves), faints of the ace and of the others per episode, moves
     run out of PP, how battles where a ball could be thrown ended (catch_battles), and episodes
     whose outcome the game's own result contradicts. For runs, also the caught Pokémon alive at
-    the end, the highest level a caught one reached, and the boss battles fought, with each
-    one's party."""
+    the end, the highest level a caught one reached, the boss battles fought, with each one's
+    party, and the team a run kept (mean_team)."""
     def summary(eps):
         tally = sum((collections.Counter(e.get("tally", {})) for e in eps), collections.Counter())
         return {"episodes": len(eps),
@@ -310,6 +310,8 @@ def episode_stats(episodes: list) -> dict:
                    if (ends := [e for e in eps if e.get("boss_fights") is not None]) else {}),
                 **({"boss_parties": parties}      # [species, level, caught or starter] of each boss battle's party
                    if (parties := [p for e in eps for p in e.get("boss_parties", ())]) else {}),
+                **({"mean_team": float(np.mean(teams))}   # living Pokémon at or under the cap, a run's mean over its events
+                   if (teams := [e["team"] for e in eps if e.get("team") is not None]) else {}),
                 **({"errors": dict(collections.Counter(errors))}      # why runs ended route_error
                    if (errors := [e["error"] for e in eps if e.get("error")]) else {})}
     if not episodes:
