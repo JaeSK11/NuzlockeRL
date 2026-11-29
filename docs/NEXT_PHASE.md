@@ -531,6 +531,13 @@ each run to the decisions. In order:
           work is the route before him.
         - Change one thing at a time from here, so a run can say which
           change helped.
+        - Catching (§66): watch the share of catchable battles that end in
+          a catch, not the knockout share. If it stays under about 20% for
+          50 more updates (to about update 1350), act, one change at a time.
+          First, on the first turn of a battle where a catch is allowed and
+          a ball is left, mask the attacks, so the agent throws or runs. It
+          takes a choice away from the learner, so it is the user's call.
+          Second, a small imitation loss on the scripted player's throws.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
@@ -545,6 +552,13 @@ each run to the decisions. In order:
         dies after it, and it pays for how many, not how strong. If the
         agent still keeps no team after runs13, the lever is e, starts near
         Roark with a caught team, not another reward.
+        Nor a penalty for running from a battle where a catch is allowed,
+        the user's question (§66). Running already loses the area's catch,
+        worth about 66 in the team score, so a penalty would charge twice.
+        Most of those battles end in a knockout, not a run, and a penalty
+        would push the agent to stay and fight. Running is allowed by the
+        rules, and sometimes it is the right play. Nor the number of balls
+        left in the observation: a run has 30 and can catch at most 5.
 4. **Roark's real fight.** Effects in the observation (roadmap step 1):
    Stealth Rock, Light Screen, Sand Tomb's trapping, and Curse. Runs reach
    Roark without them, but the agent then fights him blind to those effects.

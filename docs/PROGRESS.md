@@ -3626,3 +3626,61 @@ team of 1.
 | A watch number could not move | A run now ends at the cap or in a wipe, and neither leaves a catch alive | `team`, and `mean_team`, the living Pokémon at or under the cap |
 | A catch that died still paid about 50 | The catch reward was paid at the catch, outside the team score | It is paid through the team score, so a death takes it back |
 | A level-8 Shinx fought Roark alone after the grind to his cap | The over-cap starter led every grind battle and took the experience | A mend with the cap before the grind, and the cap in the grind's heal trip |
+
+## 66. runs14 at update 1300, and no penalty for running (2026-11-29)
+
+Goal: answer the user's question, whether to penalize running from a
+battle where a catch is allowed, and check runs14's catching.
+
+**runs14 so far**, by blocks of 30 updates. A catchable battle is a wild
+battle where the rules allow a catch and a ball is left.
+
+| Updates | Caught | Knocked out | Ran | Throws per chance | Roark fights | Team | Route step |
+|---|---|---|---|---|---|---|---|
+| 1181 to 1210 | 1% | 60% | 39% | 1% | 0 | 0.99 | 33 |
+| 1211 to 1240 | 2% | 75% | 24% | 2% | 3 | 1.01 | 35 |
+| 1241 to 1270 | 4% | 68% | 27% | 5% | 5 | 1.03 | 39 |
+| 1271 to 1300 | 12% | 65% | 23% | 14% | 6 | 1.07 | 45 |
+
+Every Roark fight so far was by a lone Geodude at level 16, caught on
+the run, and all were lost. So the bench before the mine grind (§65)
+works: the starter goes to the PC, and a catch at the cap fights. Wipes
+rose from 99 to 198 per 30 updates as cap ends fell from 205 to 113. A
+run now goes further and dies, where it used to end at the cap.
+
+**No penalty for running.** Running from a catchable battle already
+costs the agent: it uses up the area's one catch, worth about 66 in the
+team score. A penalty would charge twice for it. Running isn't the main
+loss either: about two thirds of catchable battles end in a knockout. The
+starter knocks most wild Pokémon out in one hit, so a battle often has a
+single decision, and the knockout share is mostly the throws not made.
+A penalty would push the agent to stay and fight, and staying mostly
+ends in a knockout. It would also keep the agent in fights it should
+leave. Running is allowed by the rules, and the share already fell from
+39% to 23% without it.
+
+**Catches before Roark.** The route passes five areas with wild
+Pokémon: Routes 201, 202 and 203, the Oreburgh Gate and the Oreburgh
+Mine. The restart states hold encounters from no other area. With one
+catch per area, a run can catch at most five before Roark, besides a
+shiny. A shiny catch pays like any other. Shinies come once in 8192
+encounters, too rare to learn from, so there is no shiny reward.
+
+**Balls.** The observation shows whether a ball may be thrown now, and
+its odds, but not how many are left. That doesn't matter here. The
+restart states from step 10 to step 80 hold 17 to 20 Poké Balls, 5 Great
+Balls and 5 Heal Balls. A Poké Ball catches a full-health Pokémon with a
+catch rate of 255 about one time in three, so five catches need far
+fewer than 30 balls.
+
+**The watch from here** (NEXT_PHASE 3.11): the share of catchable
+battles that end in a catch. If it stays under about 20% for 50 more
+updates, the first fallback is a mask on attacks at the first turn of a
+catchable battle, the user's call. The second is a small imitation loss
+on the scripted player's throws.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| Should running from a catchable battle be penalized? | Running loses the area's catch | No. It already costs the team score, and knockouts lose more catches |
+| Can the agent see how many balls are left? | The observation has catch odds, not a ball count | Not needed: 30 balls, at most 5 catches |
+| Catching was rare | The starter knocks most wild Pokémon out at the first decision | Watched. The caught share rose from 1% to 12% |
