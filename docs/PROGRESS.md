@@ -3749,3 +3749,105 @@ turn.
 | The catch watch never fired | Its 20% line still allowed one catch a run | Pass marks by catches per fresh run, set before runs15 |
 | Where runs die wasn't known | Only the mean and the furthest route step were logged | `end_steps`, `end_battles`, `balls_left` and `caught` |
 | The scripted player would attack on the masked turn | Its throw rule waited for the foe at half HP | It throws, or runs when unsafe |
+
+## 68. runs15 fades, the team score pays catches back, and no team reaches Roark (2026-11-30)
+
+Goal: judge runs15 by §67's pass marks, then test a review's reading of
+why catching fades.
+
+**runs15.** It started at 00:57 from runs14's checkpoint 1360, with
+runs14's restart states. The stop rule stopped it at 09:15, after
+checkpoint 1410. In 50 updates it played 362 runs, 198 of them fresh.
+
+| Updates | Fresh catches per run | Caught share | Fled share | Team | Route step |
+|---|---|---|---|---|---|
+| 1361–1370 | 1.33 | 34% | 24% | 1.23 | 53.9 |
+| 1371–1380 | 1.52 | 42% | 22% | 1.32 | 53.4 |
+| 1381–1390 | 1.33 | 35% | 30% | 1.29 | 56.3 |
+| 1391–1400 | 1.29 | 30% | 44% | 1.22 | 58.5 |
+| 1401–1410 | 1.19 | 31% | 40% | 1.24 | 56.9 |
+
+No pass mark was met. Catches reached 1.52 a fresh run, then fell as the
+agent learned to run instead: the fled share went from 22% to 44%. No
+fresh run passed step 72. All 6 Roark fights were by a lone Geodude at
+16, and all were lost. Most runs ended at Jonathon (step 64), Darius
+(step 66) and the Oreburgh Mine grind (step 72).
+
+**The review.** A review read the code this way. The team score is a
+potential, and it is 0 once a run ends (`run_env.py`, the line that adds
+`gamma * phi(next) - phi(now)`). So all it pays is taken back: a catch
+pays about 66 at once, and loses it at the run's end or at its death.
+This is the point of shaping of this form (§64): it can't change the
+best policy. The only lasting pay for a team is the badge, and no run
+has won it. So the critic first sees the 66, and throws rise; then it
+learns the payback, and they fall. It fits runs14 and runs15. By the
+same reading, a longer throw-or-run rule or a larger catch value
+wouldn't help. The review asked for a check of the critic, then a test
+of whether a team can beat Roark at all.
+
+**The critic check.** From 97 catchable restart states of runs14 and
+runs15, checkpoint 1410 played each battle twice with the same seed:
+throwing at every chance, and running at every chance. At the first
+decision after the battle, it recorded the critic's value V (of the
+shaped return) and the team score phi. V + phi is the critic's estimate
+of the run's true return. 92 pairs ended caught against fled.
+
+| Route steps | Pairs | V + phi, caught minus fled | Throw odds |
+|---|---|---|---|
+| 0–9 (Route 201) | 11 | +38 | 96% |
+| 10–29 | 1 | −193 | 23% |
+| 30–49 | 18 | +16 | 50% |
+| 50–80 (the gate and the mine) | 62 | −1 | 61% |
+| All | 92 | +5 (median −2; above 0 in 35) | 63% |
+
+After a catch, phi was 76 higher, and V 71 lower. So the critic takes
+nearly all of a catch back, and sees no lasting value in most of them.
+Only Route 201's catch keeps some. This confirms the review's reading.
+The first 13 pairs, mostly early, had shown +38 at the median.
+
+**Roark's door with a team.** Checkpoint 1410 played the route, but
+threw at every ball chance, on 12 cores for 5 hours. It started from
+the 30 late restart states holding two catches, 64 holding one with
+Oreburgh Mine still to come, and fresh runs. Each arrival at Roark
+would have been saved, for the next test.
+
+| Start | Runs | Catches at the end | Furthest step | Ends |
+|---|---|---|---|---|
+| Two catches (steps 44 to 72) | 647 | 2 to 4 | 72 | 520 wipes, 127 cap ends |
+| One catch (steps 54 to 60) | 199 | 1 to 2 | 72 | 133 wipes, 66 cap ends |
+| Fresh | 87 | 0 to 5 | 64 | 69 wipes, 17 cap ends, 1 route error |
+
+None of 933 runs reached Roark. They ended at Jonathon (277), step 57
+(209, 121 of them cap ends: the catches died and the starter was over
+16), Darius (134), step 46 (83) and the mine grind (76). The gym's
+trainers come before the mine grind (§60), so a team meets their
+Pokémon at 11 to 15 before it is raised to 16. Throwing at every
+chance also cost fresh runs: they ended at step 29 on average, against
+about 50 for runs15's fresh runs. So the test of a team against Roark
+couldn't run. Under these rules, with this policy, a team doesn't
+survive the gym's trainers. The route's one error was the old "text
+stuck" one.
+
+**Heat.** Two probe workers on CPUs 14 and 15, one physical core, took
+the CPU to 98 °C, and three on separate cores to 100 °C, within a
+minute. runs15's 14 workers held 82 to 86 °C. With boost on, a lone busy
+core runs at full clock and voltage, while a full load is held down by
+the power limit. The workers were stopped at once and relaunched
+together on 14 cores, at 82 to 86 °C.
+
+**What is next** (the user's call):
+- The route's order. A team can't reach Roark while it meets the gym's
+  trainers before the mine grind. Grinding first would push it over the
+  cap, which is why the order is as it is.
+- A reward that isn't paid back, such as a one-time payment at Roark's
+  door for each living Pokémon at or under the cap. It would rarely be
+  seen, since fresh runs don't get that far.
+- The scripted player from the late two-catch states. It has never been
+  tried past step 40.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| runs15's catches rose, then faded | The team score pays a catch back at the run's end or its death; the badge, the only lasting pay, was never won | Confirmed by the critic check; the throw-or-run rule stays for now |
+| No pass mark was met | As above, and teams die at the gym's trainers | runs15 stopped at update 1410 by the stop rule |
+| No always-throw run reached Roark in 933 | Teams meet the gym's trainers below their levels, before the mine grind | Open: the user's call on the route, a reward, or the scripted player |
+| Two or three busy threads went over 99 °C | Boost runs a lone core at full clock; a full load is held by the power limit | Stopped at once; background jobs now start together on many cores |

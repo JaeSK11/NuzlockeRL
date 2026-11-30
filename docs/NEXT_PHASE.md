@@ -551,6 +551,17 @@ each run to the decisions. In order:
         - If the first holds and the others don't after about 50 updates,
           the wall is survival, and the end logs show where. If catches
           stay under 1.5, hold the rule for more than one turn.
+        - Stopped at update 1410 by the stop rule (§68): no pass mark
+          met. Catches peaked at 1.52 a fresh run and fell as the fled
+          share rose from 22% to 44%. A longer rule isn't the next step:
+          the critic check shows the team score pays catches back.
+      - **The existence proof** (§68): checkpoint 1410, throwing at every
+        chance, played 933 runs from late two-catch states and fresh
+        starts. None reached Roark; teams die between steps 57 and 66,
+        most at the gym's trainers Jonathon and Darius, before the mine
+        grind. Next is the user's call:
+        the route's order, a reward that isn't paid back, or the scripted
+        player from the late two-catch states.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
