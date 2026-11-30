@@ -115,6 +115,11 @@ class Player:
         cap = env.run.level_cap() or 100
         if env.battle.forced:
             return self.pick_switch(s, party, foe, mask)
+        if mask[BE.BALL_ACTION] and not mask[:BE.BALL_ACTION].any():   # a catchable battle's first turn: throw or run (§67)
+            if me.hp < CATCH_SAFE_HP * me.max_hp and mask[BE.RUN_ACTION]:
+                return BE.RUN_ACTION
+            self.throws += 1
+            return BE.BALL_ACTION
         if turn == 0:                                   # before a catch too: a weak lead doesn't weaken the foe alone
             sw = self.opening_switch(s, party, me, foe, mask, cap)
             if sw is not None:

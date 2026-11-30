@@ -472,6 +472,8 @@ def test_roarks_battle_logs_its_party():
     assert [kind for _, _, kind in logged] == ["starter", "caught"] + ["starter"] * (len(party) - 2)
     assert [name for name, _, _ in logged] == [R.species_name(m.species) for m in party]
     assert all(level >= m.level for (_, level, _), m in zip(logged, party))
+    balls = sum(n for _, n in gen4.read_bag(env.nds)["balls"])
+    assert (info["end_battle"], info["caught"], info["balls_left"]) == ("Roark", 1, balls)   # for the end logs
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")

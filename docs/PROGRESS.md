@@ -3684,3 +3684,68 @@ on the scripted player's throws.
 | Should running from a catchable battle be penalized? | Running loses the area's catch | No. It already costs the team score, and knockouts lose more catches |
 | Can the agent see how many balls are left? | The observation has catch odds, not a ball count | Not needed: 30 balls, at most 5 catches |
 | Catching was rare | The starter knocks most wild Pokémon out at the first decision | Watched. The caught share rose from 1% to 12% |
+
+## 67. runs14 levels off, and a throw or a run at a first encounter (2026-11-30)
+
+Goal: stop runs14 by its stop rule, and build the next single change.
+
+**runs14 stopped** at update 1360, on 2026-11-29 at about 22:00, after
+its checkpoint at 1360. From update 1301 to 1360, `mean_team` held
+between 1.10 and 1.17 and the mean route step between 54 and 57. In all,
+runs14 played 1,737 runs from update 1181, and fought Roark 20 times,
+each time with a lone Geodude at level 16, and lost every fight.
+
+In its last 60 updates (449 runs), 398 runs ended in a wipe, 50 at the
+cap and 1 in a route error. The 239 fresh runs met about 3.5 catchable
+battles each and caught 0.88 Pokémon each. None passed step 72, the mine
+grind. Every Roark fight came from a restart state. Every restart state
+saved at step 60 or later holds exactly one caught line. By Roark the
+starter is over the cap and in the PC, so the one catch fights alone.
+
+**The limit is how often the agent throws.** It threw at 584 of 2,045
+chances (29%), and that share was flat. About 40% of throws caught (236
+catches). One Poké Ball catches a full-health Pokémon with a catch rate
+of 255 about one time in three. So a throw works when it comes, and the
+agent rarely throws. The catch watch of §66, a caught share under 20%,
+never fired, since it held at about 21%. The line was too low: at 21%,
+five areas give about one catch a run.
+
+**The change: throw or run at a first encounter.** The user chose the
+first of three options, on a review's advice. On the first turn of a
+battle where a ball may be thrown, the mask allows only the ball and
+Run. The attacks and switches come back from the second turn. Most
+Nuzlocke players treat a first encounter this way. Run stays open, since
+a forced throw against a dangerous wild Pokémon risks a permanent death.
+The other options were a larger catch value in the team score, which
+already paid about 66 a catch with throws flat, and starts near Roark
+with a caught team, which no restart state has.
+
+The rule is in `battle_env.action_mask` (`first_turn`), and applies only
+where the caller allows a catch and the bag has a ball. A trapped
+Pokémon can only throw. The scripted player throws on that turn, or runs
+when its active Pokémon is under its safe HP. The entropy flags stay as
+they were, so nothing else changes.
+
+**New logs.** Each run's end now records the battle it fought last, by
+trainer name or "wild" and the area (`end_battle`), the balls left
+(`balls_left`) and the catches (`caught`). The metrics show the ten
+battles that ended the most runs (`end_battles`), how many runs ended at
+each route step (`end_steps`), `mean_caught` and `mean_balls_left`. They
+show where the wipes cluster, and whether balls become short.
+
+**Pass marks for runs15,** set before it starts:
+- catches per fresh run (`mean_caught` for fresh starts) at 1.5 or more;
+- at least one fresh run past step 72;
+- a Roark fight by a party of more than one.
+
+If the first holds and the other two don't after about 50 updates, the
+wall is survival, and `end_battles` and `end_steps` show where. If
+catches stay under 1.5, the next step is the mask over more than one
+turn.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| runs14 levelled off at about one catch a run | The agent threw at 29% of its chances, flat | A throw or a run on a first encounter's first turn |
+| The catch watch never fired | Its 20% line still allowed one catch a run | Pass marks by catches per fresh run, set before runs15 |
+| Where runs die wasn't known | Only the mean and the furthest route step were logged | `end_steps`, `end_battles`, `balls_left` and `caught` |
+| The scripted player would attack on the masked turn | Its throw rule waited for the foe at half HP | It throws, or runs when unsafe |

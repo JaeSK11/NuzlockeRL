@@ -370,6 +370,11 @@ def test_a_ball_is_offered_only_when_the_caller_allows_a_catch():
     foe = e.snap.enemy[e.snap.enemy_active]
     odds = battle_env.catch_odds(foe, POKE_BALL)
     assert odds > 0 and field(e._obs(), "catch_odds")[0] == pytest.approx(odds)
+    ball_or_run = [battle_env.BALL_ACTION, battle_env.RUN_ACTION]
+    assert list(np.flatnonzero(e._info()["action_mask"])) == ball_or_run, "the first turn: throw or run"
+    e.turn = 1
+    assert e._info()["action_mask"][:4].any() and e._info()["action_mask"][battle_env.BALL_ACTION], "then any action"
+    e.turn = 0
     for bag in ("bag", "bagBattle"):
         for k in range(15):
             e.nds.memory.write_u32(False, e.addrs[bag] + 4 * sum(n for _, n in gen4.BAG_POCKETS[:6]) + 4 * k, 0)
@@ -814,12 +819,12 @@ def test_observation_carries_type_matchups_against_the_enemy():
 
 
 def test_action_mask_rules_without_an_emulator():
-    def mask(hps, pps=(3,) * 3, order=(), forced=False, can_throw=False, can_run=False, trapped=False):
+    def mask(hps, pps=(3,) * 3, order=(), forced=False, can_throw=False, can_run=False, trapped=False, first_turn=False):
         party = tuple(gen4.Mon(pid=i + 1, checksum_ok=True, species=1, hp=hp, max_hp=20, moves=[33, 0, 0, 0],
                                pp=[pp, 0, 0, 0]) for i, (hp, pp) in enumerate(zip(hps, pps)))
         enemy = (gen4.Mon(pid=9, checksum_ok=True, species=1, hp=5, max_hp=20, moves=[33, 0, 0, 0], pp=[3, 0, 0, 0]),)
         snap = Snapshot(party, enemy, 0, 0, (6,) * 8, (6,) * 8, order, trapped=trapped)
-        return action_mask(snap, forced, can_throw, can_run).astype(int).tolist()
+        return action_mask(snap, forced, can_throw, can_run, first_turn).astype(int).tolist()
     assert mask([5, 0, 7]) == [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], "the fainted teammate at position 1 is masked"
     assert mask([5, 0, 7], order=(0, 2, 1, 3, 4, 5)) == [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], "switch targets follow the menu order"
     assert mask([0, 4, 7], forced=True) == [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0]
@@ -829,6 +834,11 @@ def test_action_mask_rules_without_an_emulator():
     assert mask([5, 4, 7], can_run=True)[10] == 1 and mask([5, 4, 7], pps=(0, 3, 3), can_run=True)[10] == 1
     assert mask([0, 4, 7], forced=True, can_run=True)[10] == 0, "no run at a forced switch"
     assert mask([5, 4, 7], can_run=True, trapped=True)[10] == 0, "a trapped Pokémon can't flee"
+    ball_or_run = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+    assert mask([5, 4, 7], can_throw=True, can_run=True, first_turn=True) == ball_or_run, "a first encounter: throw or run"
+    assert mask([5, 4, 7], can_throw=True, can_run=True, trapped=True, first_turn=True) == ball_or_run[:10] + [0]
+    assert mask([5, 4, 7], can_run=True, first_turn=True) == mask([5, 4, 7], can_run=True), "no ball, no rule"
+    assert mask([0, 4, 7], forced=True, can_throw=True, first_turn=True) == [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0]
 
 
 @needs_rom

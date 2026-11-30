@@ -144,6 +144,7 @@ class RunEnv(gym.Env):
         self.kind, self.restart, self.starter = None, None, None
         self.phi = 0.0                                  # the team score's phi, as of the last event (_advance)
         self.team = []                                  # living Pokémon at or under the cap at each event, for the logs
+        self.last_battle = None                         # the trainer, or "wild" and the area, of the last battle, for the logs
         self.start = "fresh"                            # how the run started, for the logs (see _load_restart)
         resume = self._load_restart() if self.restart_share and self.np_random.random() < self.restart_share else None
         if resume is None:
@@ -406,6 +407,8 @@ class RunEnv(gym.Env):
                     reward += BOSS_REWARD
                 self.battles.append({"trainer": self.trainer, "outcome": outcome, "turns": self.battle.turn,
                                      **({"party": self._party_log()} if self.trainer in BOSSES else {})})
+                self.last_battle = (romdata.trainer_name(self.trainer) if self.trainer
+                                    else f"wild, {gen4.read_location(self.nds).name}")
                 if outcome == "STUCK":
                     obs, info = self._finish("stuck")
                 else:
@@ -437,7 +440,8 @@ class RunEnv(gym.Env):
                         location=tuple(gen4.read_location(self.nds)[:3]), state=self.start,
                         boss_fights=sum(b["trainer"] in BOSSES for b in self.battles),
                         boss_parties=[b["party"] for b in self.battles if "party" in b],
-                        team=float(np.mean(self.team)) if self.team else 0.0, **self._caught_at_end())
+                        team=float(np.mean(self.team)) if self.team else 0.0, end_battle=self.last_battle,
+                        balls_left=sum(n for _, n in gen4.read_bag(self.nds)["balls"]), **self._caught_at_end())
         self._show_run(obs, info)
         return obs, reward, terminated, truncated, info
 

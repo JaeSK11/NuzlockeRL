@@ -344,19 +344,24 @@ def fights_at_once(snap: Snapshot) -> bool:
     return is_struggling(snap) or snap.encored
 
 
-def action_mask(snap: Snapshot, forced: bool = False, can_throw: bool = False, can_run: bool = False) -> np.ndarray:
+def action_mask(snap: Snapshot, forced: bool = False, can_throw: bool = False, can_run: bool = False,
+                first_turn: bool = False) -> np.ndarray:
     """Moves the game accepts (allowed_moves), and switches to existing, unfainted, non-active
     Pokémon unless the active one is trapped. With no move allowed only action 0 is valid: the
     game then uses Struggle whatever slot is tapped. At a forced switch only the switches are
     valid, trapped or not, since the trapped Pokémon has fainted. A ball can be thrown when
     `can_throw` (the caller allows a catch and the bag has a ball), but not at a forced switch.
     Run when `can_run` (a wild battle), but not at a forced switch or when trapped, which
-    stops a flee as it stops a switch."""
+    stops a flee as it stops a switch. On the `first_turn` of a battle where a ball can be
+    thrown, only the ball and Run: a first encounter is thrown at or fled, as most Nuzlocke
+    players do (NEXT_PHASE 3.11, PROGRESS §67)."""
     mask = np.zeros(N_ACTIONS, dtype=bool)
     if snap.player_active is None:
         return mask
     mask[BALL_ACTION] = can_throw and not forced
     mask[RUN_ACTION] = can_run and not forced and not snap.trapped
+    if first_turn and mask[BALL_ACTION]:
+        return mask
     if not forced:
         allowed = allowed_moves(snap)
         if not any(allowed):
@@ -795,7 +800,7 @@ class BattleEnv(gym.Env):
             self.result_mask = self.nds.memory.read_u8(False, self.addrs["battleResult"])
 
     def _info(self, **extra) -> dict:
-        return {"action_mask": action_mask(self.snap, self.forced, self._can_throw(), self.wild), "state": self.state_name,
+        return {"action_mask": action_mask(self.snap, self.forced, self._can_throw(), self.wild, self.turn == 0), "state": self.state_name,
                 "rng_seed": self.rng_seed, "turn": self.turn, "forced_switch": self.forced,
                 "result_mask": self.result_mask, **extra}
 
@@ -852,7 +857,7 @@ class BattleEnv(gym.Env):
         if self._done:
             raise RuntimeError("step() after the episode ended; call reset()")
         action = int(action)
-        mask = action_mask(self.snap, self.forced, self._can_throw(), self.wild)
+        mask = action_mask(self.snap, self.forced, self._can_throw(), self.wild, self.turn == 0)
         if not 0 <= action < N_ACTIONS or not mask[action]:
             raise ValueError(f"action {action} is masked: {mask.tolist()}")
         prev, forced, fight_only = self.snap, self.forced, fights_at_once(self.snap)

@@ -538,6 +538,19 @@ each run to the decisions. In order:
           a ball is left, mask the attacks, so the agent throws or runs. It
           takes a choice away from the learner, so it is the user's call.
           Second, a small imitation loss on the scripted player's throws.
+        - Stopped at update 1360 by the stop rule (§67): about one catch
+          a run, Roark always by a lone Geodude, and no fresh run past
+          step 72. The watch line of 20% was too low to catch it.
+      - **runs15** (§67): on the first turn of a battle where a ball may be
+        thrown, only the ball and Run. Trains from runs14's newest
+        checkpoint, with the same flags. The end logs show where runs die
+        (`end_steps`, `end_battles`) and the balls left.
+        - Pass marks, set before it starts: catches per fresh run at 1.5 or
+          more, a fresh run past step 72, and a Roark fight by a party of
+          more than one.
+        - If the first holds and the others don't after about 50 updates,
+          the wall is survival, and the end logs show where. If catches
+          stay under 1.5, hold the rule for more than one turn.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
