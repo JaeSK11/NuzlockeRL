@@ -819,3 +819,13 @@ def test_a_restart_that_ends_in_a_route_error_is_dropped(tmp_path, fails):
     info = play_out(env, info)
     assert info["end"] == "route_error"                               # the battle won, the exit failed
     assert not at3[0].exists() and not at3[0].with_suffix(".state").exists()
+
+
+def test_the_mine_grind_comes_before_the_gyms_trainers():
+    """§69: the team trains by the mine's door before Mason and Colin, and the trip's heal has no
+    cap, so the starter stays in the party; a capped heal benched it, and catches at 4 to 8 lost
+    to the level-10 wild Pokémon alone."""
+    import route
+    k = route.ROUTE.index(("grind", 13, route.MINE_FLOOR, route.MINE_B1F_TRIP))
+    assert k < route.ROUTE.index(("walk", (17, 28))) < route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
+    assert [a for a in route.MINE_B1F_TRIP if a[0] == "heal"] == [("heal",)]

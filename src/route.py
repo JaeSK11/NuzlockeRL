@@ -36,6 +36,8 @@ OREBURGH_HEAL = (("exit", 48), ("heal",), ("exit", 45))
 MINE_HEAL = (("exit", 198), ("exit", 45)) + OREBURGH_HEAL + (("exit", 198), ("exit", 199))
 # For the grind to Roark's cap: its nurse leaves a Pokémon over the cap in the PC (gym_trip's cap).
 MINE_B1F_HEAL = (("exit", 45), ("exit", 48), ("heal", ROARK_CAP), ("exit", 45), ("exit", 198))
+# The same trip for the grind before the mine's trainers: no cap, so the starter can stay.
+MINE_B1F_TRIP = (("exit", 45), ("exit", 48), ("heal",), ("exit", 45), ("exit", 198))
 
 
 def gym_back(*walked):
@@ -98,7 +100,12 @@ ROUTE = [
     ("walk", (27, 22)), ("exit", 45),                  # past Diana
     ("walk", (303, 757)), ("text", "yes"),             # a local walks the player to the gym
     ("exit", 48), ("heal",), ("exit", 45),
-    ("exit", 198), ("exit", 199),
+    ("exit", 198),
+    # By the mine's door, before Mason, Colin and the gym: the team trains to 13 first, so the
+    # catches can fight them, and the experience they give (about 4,000) doesn't push it past 16.
+    # The starter isn't benched for it: alone, catches at 4 to 8 lost to the level-10 wild ones.
+    ("grind", 13, MINE_FLOOR, MINE_B1F_TRIP),
+    ("exit", 199),
     ("walk", (13, 16), MINE_HEAL), ("mend", MINE_HEAL),  # above the ledge down to the Workers' corridor
     ("walk", (17, 28)),        # past Mason and Colin: the ledge and Roark's boulders leave no way out between them
     ("talk_from", (17, 28), "right"), ("text", "yes"),  # Roark's Rock Smash demonstration

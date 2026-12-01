@@ -3992,3 +3992,70 @@ longest jobs about 100 times each.
 | A first probe ran on with old code, on the same core as its replacement | It wasn't stopped when the new probe started | Stopped; one job per core |
 | No team of more than one reached Roark | Darius's team killed the starter in every gym win; lone catches at 10 to 16 can't win alone | Open: the user's call |
 | The heat guard stopped 3 replay jobs at the end of a batch | Once most jobs had ended, the few left ran hot, as boost lifts a lone busy core | Later small jobs ran under the pause governor |
+
+## 70. The grind first in main, where the experience goes, and the starter (2026-12-01)
+
+Goal: act on a review of §69.
+
+**The review.** Its reading of §69: the root cause is where the
+experience goes. By the gym, the starter is at 27 or 28, 11 or 12
+levels over Roark's cap of 16, so it is benched at Roark's door
+whatever happens. The catches, at 11 to 14, are the ones that must
+fight him. By the review's rough estimate from the experience curves
+(not a measurement), the starter's levels past 16 would have taken
+about three more Pokémon from nothing to 16. So the run trains the one
+Pokémon that can't fight Roark, and starves the ones that must. A
+player does the opposite: they stop using a Pokémon at the cap, and
+bring each new catch up to the team's level. Its calls on §69's list:
+- Move the grind first: yes. 73 of 83 runs got through it, against 10
+  of about 270 with the bench.
+- Loosen the cap: no. The cap is the chosen challenge, and loosening it
+  would hide the levels spent past it.
+- Train on the late fights: not yet. It would teach the policy to win
+  them with a level-27 starter, and Roark would still meet one or two
+  catches.
+- A reward that isn't paid back: later.
+
+Its next tests, run like §69's (no training, one change at a time):
+1. Train each catch near the cap before Mason and Colin. Wild battles
+   are unlimited, so the level gap is a choice in the route's script.
+2. Then bench the starter at every Center once it passes the cap.
+
+The pass mark for both: more than one Pokémon alive at Roark's door,
+at 14 to 16.
+
+**The grind first, in main.** The route now has §69's grind to 13 by
+the mine's door (step 54 of 82), before Mason and Colin. Its trip heals
+with no cap, so the starter stays. A test checks the order and the
+trip's heal. Restart states saved at step 54 or later under the old
+route no longer match their step, so the run drops them as it loads.
+
+**The starter.** The review asked whether the agent still picks
+Chimchar, and whether that is part of the wall:
+- Every run since runs3 picked Chimchar. Each run directory from runs3
+  on holds 425 to 466 restart states with Chimchar. Only runs1, runs2
+  and one state of runs4 have Turtwig or Piplup, none past step 12.
+- The hack's gym is still Rock-based. Jonathon, Darius and Roark have
+  Aron, Onix, Shieldon, Nosepass, Cranidos and others.
+- The starter here is a Monferno at 26 to 28 (Infernape comes at 36).
+  Monferno is Fire and Fighting. Rock moves hit it for normal damage,
+  and its Fighting moves hit most of the gym hard. Its weak spots are
+  Water and Ground: Kabuto's Aqua Jet, Larvitar's Ground type, and
+  Phanpy's Bulldoze. Grotle and Prinplup have neither weakness.
+- The review's test, the gym replays with each starter, can't run
+  without a write to memory. Every saved state past step 12 holds
+  Chimchar. The user's call is open.
+
+**Test 1: catches trained near the cap.** The grind by the mine's door
+gets a target of 14 and up to 300 battles, on a test branch. With switch
+training, a catch shares each battle with the starter, so the usual 60
+left it at about 11. 14, not 16, leaves room for the 4,067 experience of
+Mason, Colin, Jonathon and Darius. Everything else is as in §69's second
+try: checkpoint 1410, the same test player and starts, and 12 cores for
+5 hours.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| The run trains the starter past the cap and starves the catches | The grind's levels and the trainers' experience go mostly to the starter, which is benched at Roark | Test 1 trains each catch near the cap before the gym's trainers; test 2 benches the starter |
+| The grind first was only on a test branch | §69 tested it there | In main, with a test |
+| The review's starter test can't run as written | Every saved state past step 12 holds Chimchar | Open: a write to memory, for this check only, is the user's call |
