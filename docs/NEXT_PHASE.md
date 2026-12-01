@@ -562,6 +562,13 @@ each run to the decisions. In order:
         grind. Next is the user's call:
         the route's order, a reward that isn't paid back, or the scripted
         player from the late two-catch states.
+      - **The grind first** (§69, on a test branch): a grind to 13 by the
+        mine's door, before the gym's trainers, with the starter kept, and
+        a test player that switch-trains catches. The grind now holds (73
+        of 83), but teams die at Mason and Colin (step 58) and at the gym.
+        Darius's team killed the starter in every gym win. 2 runs reached
+        Roark, each as a lone catch, and lost. The scripted player's moves
+        did no better. No team of more than one reached Roark.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

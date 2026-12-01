@@ -3897,10 +3897,26 @@ two changes:
 
   The checkpoint plays the rest, Roark included.
 
-The grind now holds. 22 of the first 26 runs to reach it came through,
-with the starter at 26 and catches at 10 to 13. The test player made
-a median of 56 switches a run. The new wall is the walk to Mason and Colin
-(step 58).
+It ran on 12 cores for 5 hours: 139 runs, with no errors.
+
+| Start | Runs | Ends | Furthest step | Reached the gym |
+|---|---|---|---|---|
+| Two catches | 60 | 43 wipes, 17 cap ends | 65 | 6 |
+| One catch | 50 | 39 wipes, 11 cap ends | 67 | 14 |
+| Fresh | 29 | 25 wipes, 4 cap ends | 38 | 0 |
+
+The grind now holds. 73 of the 83 runs that reached it came through,
+with the starter at 26 and catches at 9 to 13, most at 11. Catches come
+out under 13 because a grind stops after 60 battles, and switch
+training gives a catch half of each battle's experience. The test
+player made a median of 56 switches a run.
+
+The new wall is the walk to Mason and Colin (step 58). 44 of the 73
+runs ended there: 36 wipes and 8 cap ends. 9 more ended at steps 61 and
+63, after their catches died. 20 reached the gym, all at full HP, 17 of
+them as the starter at 26 or 27 with one catch. All 20 died there: 13 at
+Jonathon and 7 at Darius. None reached Roark. Fresh runs, throwing at
+every chance, never reached the grind.
 
 **Mason and Colin.** 12 battle starts saved at step 58 were replayed
 twice each, with each battle logged. The two Workers come one after
@@ -3928,9 +3944,51 @@ So the moves aren't the gap at step 58. About half of the teams that
 reach it get past it either way. The gap is the two trainers back to
 back.
 
+**The gym.** The 20 teams that reached the gym were replayed from
+Jonathon's battle start, twice each, both ways:
+
+| Moves by | Replays | Beat Jonathon | Beat Darius | Through the gym |
+|---|---|---|---|---|
+| Checkpoint 1410 | 40 | 16 | 5 of 16 | 5 |
+| The scripted player | 36 | 30 | 0 of 30 | 0 |
+
+The heat guard stopped 4 scripted replays (see below). The scripted
+player beats Jonathon far more often, but never Darius. A turn-by-turn
+log of one Darius fight, both ways, showed no bug like Feint. Darius's
+Pokémon are at 11 and 12, but they took a level-28 Monferno from 80 HP
+to 0 in three or four turns:
+- Shieldon has Metal Burst and Toxic.
+- Kabuto has Aqua Jet and Accelerock, with a Liechi Berry.
+- Magby has Mach Punch and ThunderPunch, with Leftovers.
+
+Then the lone level-14 catch fell.
+
+**Roark.** The 5 replays that got through the gym were played on to the
+end:
+- In all 5, Darius's team killed the starter. Each came out of the gym
+  as one catch.
+- 3 died alone in the grind to 16, at levels 11 to 14.
+- 2 reached Roark, as a lone Natu at 15 and a lone Cubone at 16. Roark
+  has six Pokémon at 13 to 16. Both lost, in 2 and 3 turns.
+
+These are the first runs to reach Roark with the grind moved first.
+But, as in runs15, each came as a lone catch. Under these rules, with
+this policy or the scripted player's moves, no team of more than one
+reaches Roark. The route's last trainers wear the starter down and then
+kill it, and catches at 10 to 14 can't hold the gym's trainers or
+Roark alone.
+
+**Heat.** The 12 gym replay jobs ran at 86 °C until most had ended.
+Then the few left ran hotter, and the heat guard stopped 3 of them, at
+over 99 °C for 30 seconds. The 7 later jobs ran under the pause
+governor (§61), which held them at 99 °C or under. It paused the
+longest jobs about 100 times each.
+
 | Issue | Cause | Resolution |
 |---|---|---|
 | The first try lost 259 of 462 runs in the new grind | Its capped heal benched the level-25 starter, so catches at 4 to 8 fought level-10 Pokémon alone | The grind's heals have no cap; the starter stays and switch-trains the catches |
 | About half the teams die at step 58 | Mason and Colin come back to back with no heal; their Pokémon hold items and carry strong moves | Open |
 | A scripted Monferno used Feint six turns running for no damage | Feint fails in Gen 4 unless the target protects; with the hack's 80 power, the estimate rated it best | The estimate counts Feint as 0; a test |
 | A first probe ran on with old code, on the same core as its replacement | It wasn't stopped when the new probe started | Stopped; one job per core |
+| No team of more than one reached Roark | Darius's team killed the starter in every gym win; lone catches at 10 to 16 can't win alone | Open: the user's call |
+| The heat guard stopped 3 replay jobs at the end of a batch | Once most jobs had ended, the few left ran hot, as boost lifts a lone busy core | Later small jobs ran under the pause governor |
