@@ -3851,3 +3851,86 @@ together on 14 cores, at 82 to 86 °C.
 | No pass mark was met | As above, and teams die at the gym's trainers | runs15 stopped at update 1410 by the stop rule |
 | No always-throw run reached Roark in 933 | Teams meet the gym's trainers below their levels, before the mine grind | Open: the user's call on the route, a reward, or the scripted player |
 | Two or three busy threads went over 99 °C | Boost runs a lone core at full clock; a full load is held by the power limit | Stopped at once; background jobs now start together on many cores |
+
+## 69. The mine grind before the gym's trainers, a test player, and the scripted player's Feint (2026-11-30)
+
+Goal: test a review's choice from §68's list. Move the mine grind ahead
+of the gym's trainers, then check whether a team reaches and beats
+Roark, by throwing at every chance with no training. The route change
+is on a test branch. Main's route is unchanged.
+
+**The route.** The test route has a grind to 13 by the mine's door
+(step 54 of 82), before Mason and Colin. A target of 13, not 16, leaves
+room for the trainers' experience (about 4,000). Mason, Colin, Jonathon
+and Darius give 718, 902, 1,251 and 1,196, and a level-16 Pokémon needs
+585 to 817 for 17. The top-up grind to 16 after the gym stays, and so
+does the bench before Roark.
+
+**First try: the bench kept.** The heal before the new grind was capped
+at 16, as the old mine grind's is. Checkpoint 1410 threw at every
+chance, on 12 cores. It was stopped early, at the user's call, after
+462 runs:
+
+| Start | Runs | Ends | Furthest step |
+|---|---|---|---|
+| Two catches | 227 | 184 wipes, 43 cap ends | 59 |
+| One catch | 197 | 188 wipes, 9 cap ends | 67 |
+| Fresh | 38 | 29 wipes, 9 cap ends | 55 |
+
+259 runs ended in the grind. The capped heal put the level-25 starter in
+the PC, so catches at 4 to 8 fought the level-10 wild Pokémon alone. 10
+runs came through, with catches at 12 to 14. None passed step 67, and
+none fought Roark.
+
+**Second try: the starter kept, and a test player.** The user chose
+two changes:
+- The heals on the grind's trip have no cap, so the starter stays.
+- A test player on top of checkpoint 1410, within the rules:
+  - it throws at every chance;
+  - it gives each Rare Candy to the lowest-level catch;
+  - at each PC, it takes every living Pokémon, with the lowest-level
+    catch leading;
+  - it switch-trains: once a battle, a catch in front switches to the
+    starter while the starter has over half its HP. In Gen 4 only those
+    who fought share the experience, so the catch gets a share, and the
+    starter takes the hits.
+
+  The checkpoint plays the rest, Roark included.
+
+The grind now holds. 22 of the first 26 runs to reach it came through,
+with the starter at 26 and catches at 10 to 13. The test player made
+a median of 56 switches a run. The new wall is the walk to Mason and Colin
+(step 58).
+
+**Mason and Colin.** 12 battle starts saved at step 58 were replayed
+twice each, with each battle logged. The two Workers come one after
+the other on the walk, with no heal between. Their Pokémon are at 9 to
+12, but they hold items and carry strong moves. Mason's Phanpy has
+Accelerock, Ice Shard, Bulldoze and Charm, with a Muscle Band. It took
+32 of the Monferno's 75 HP in one hit. In 5 of the checkpoint's 19 wins
+over Mason, the level-26 Monferno came out with a third of its HP or
+less. Then Colin's team beat the catches, which are at 10 to 13.
+
+**The scripted player's Feint.** The same replays were run with the
+scripted player's moves (§59) in place of the checkpoint's. Its
+Monferno used Feint six turns running on Mason's Combee, did no damage,
+and fainted. In Gen 4, Feint fails unless the target is protecting. The
+hack gives it 80 power, so the damage estimate rated it the best move.
+The estimate now counts Feint as 0, and a test checks it. Fixed, the
+scripted moves did about as well as the checkpoint's:
+
+| Moves by | Replays | Beat Mason | Beat both | Two or more catches alive after |
+|---|---|---|---|---|
+| Checkpoint 1410 | 24 | 19 | 12 | 6 |
+| The scripted player | 24 | 22 | 11 | 12 |
+
+So the moves aren't the gap at step 58. About half of the teams that
+reach it get past it either way. The gap is the two trainers back to
+back.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| The first try lost 259 of 462 runs in the new grind | Its capped heal benched the level-25 starter, so catches at 4 to 8 fought level-10 Pokémon alone | The grind's heals have no cap; the starter stays and switch-trains the catches |
+| About half the teams die at step 58 | Mason and Colin come back to back with no heal; their Pokémon hold items and carry strong moves | Open |
+| A scripted Monferno used Feint six turns running for no damage | Feint fails in Gen 4 unless the target protects; with the hack's 80 power, the estimate rated it best | The estimate counts Feint as 0; a test |
+| A first probe ran on with old code, on the same core as its replacement | It wasn't stopped when the new probe started | Stopped; one job per core |

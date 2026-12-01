@@ -50,6 +50,7 @@ CATCH_SAFE_HP = 0.55   # an active Pokémon under this share of its HP doesn't w
 STATUS_CATCH = 0x07 | 0x40          # asleep or paralyzed: catch odds up
 VOLATILE_BIDE = 3 << 8              # statusVolatile: storing energy (the layout of battle_env's VOLATILE_ bits)
 SWITCH_HP = 0.3
+FEINT_EFFECT = 223                  # Feint fails unless the target protects, which the player can't foresee
 
 
 def types_of(mon):
@@ -58,11 +59,11 @@ def types_of(mon):
 
 def expected_damage(att, move_id: int, dfn, accuracy: bool = True) -> float:
     """Expected HP damage of one use of move_id by att on dfn, from the Gen 4 formula at a
-    mid roll, times accuracy. 0 for a status move."""
+    mid roll, times accuracy. 0 for a status move and for Feint."""
     if not move_id:
         return 0.0
     m = romdata.move(move_id)
-    if m.cls == 2 or not m.power:
+    if m.cls == 2 or not m.power or m.effect == FEINT_EFFECT:
         return 0.0
     phys = m.cls == 0
     a = att.stats.get("atk" if phys else "spa", 0) or 1
