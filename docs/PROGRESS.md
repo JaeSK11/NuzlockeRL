@@ -4244,3 +4244,80 @@ is narrower now anyway (above).
 | A take for slot 0 picked the Pokémon in slot 4 | The party screen opens on the slot last picked, and the cursor was read during its fade | It waits for the fade; the bag test takes from two slots |
 | The starter check didn't run | The user kept the rule of no writes to the game | Dropped |
 | The Monferno dies in every Darius win | Not the barb: it died in all 27 wins, barb or not | Open |
+
+## 73. Test 2: no run gets past Mason and Colin with the starter benched, and runs16 trains on the fights (2026-12-02)
+
+Goal: read test 2 (§70) against its forecast, then train on the gym's
+fights, the review's step 2 (§71).
+
+**Test 2: the results.** 81 runs, with no errors. The last 2 workers
+were still in the grind at step 54 after about 4 hours. With only 2
+busy threads, the CPU ran hot and the heat governor held them paused for
+much of that time. They were stopped at 17:07, and their 2 runs aren't
+counted.
+
+| | Test 1: the starter kept | Test 2: the starter benched |
+|---|---|---|
+| Runs | 86 | 81 |
+| Entered step 58 (Mason and Colin) | 45 | 41 |
+| Of those, with two catches | 18 | 18 |
+| Got past step 58 | 17 | 0 |
+| Got past step 58 with two catches | 6 | 0 |
+| Reached the gym | 8 | 0 |
+
+- All 41 runs that entered step 58 with the starter benched were wiped
+  there: 23 with one catch and 18 with two.
+- Counted the review's way, two-catch runs only: 0 of 18 got past. Their
+  twins in test 1 (same start and seed; one wasn't run in test 1) got
+  past in 6 of 17.
+- The forecast was wrong earlier than it looked. It assumed the catches
+  would get past Mason and Colin and asked where the experience would go
+  after that. No run got that far.
+- So the starter carried test 1's passes. Catches at 14 can't win these
+  fights alone. Main keeps the starter, and test 2's changes stay on the
+  test branch.
+- What killed them isn't known: the test branch predates the death log
+  (§71). runs16's logs will show it for main.
+
+**runs16: training on the fights.**
+- It starts from checkpoint 1410 (runs15's last), on main's route: the
+  grind to 13 and the Sticky Barb taken off (§72).
+- Its restarts/ holds runs15's 263 states for steps 0 to 46. It also
+  holds 20 each at steps 56, 58, 61 and 65, from §69's and test 1's runs.
+  Step 58 starts the walk into Mason and Colin, and step 65 the steps to
+  Jonathon. Every state matches main's route.
+- Step 67's states (before Darius) are left out. They were saved with
+  the barb held, and main's route now takes it off at step 66's Center.
+- Nothing else changes: the same reward, masks and observation, and the
+  same settings as runs15 (`--envs 14 --ent-coef 0.03 --ball-ent-coef
+  0.1 --catch-restart-share 0.5`), up to 2,000,000 decisions.
+- Half of all runs start from a saved state, and half of those from a
+  catch battle. The rest pick one of 18 steps at random. So about 1 run
+  in 18 starts at one of the four gym steps, and about 1 in 36 at a
+  fight's start. That share falls as training saves states at more
+  steps.
+- It started at 17:10 on 2026-12-02, on cores 0 to 13. At runs15's pace,
+  50 updates take about 8 hours.
+
+**Pass marks for runs16,** set before it starts:
+1. A paired check. The policy alone plays the 20 saved starts at step 58
+   and the 20 at step 65, 2 seeds each, until the step is done or the run
+   ends. Checkpoint 1410 and runs16's checkpoint after 50 updates (1460)
+   play the same starts and seeds. The mark: more runs past Mason and
+   Colin, and more past Jonathon, than 1410. Training may replace the
+   states in restarts/, so copies are kept in runs/fight_starts.
+2. As before: a Roark fight by more than one Pokémon, at 14 to 16.
+
+These are the starts runs16 trains on. So the first mark shows the fights
+being learned, not carried over to new teams. The second mark tests that.
+If the first fails after 50 updates, the fights get too few runs to
+learn from at this share. Then a larger share at those steps would be the
+next change, and that is the user's call.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| Test 2's forecast was wrong | It assumed the catches would get past Mason and Colin | None did: 0 of 41, and 0 of 18 with two catches, against 6 of 17 twins with the starter kept |
+| Benching the starter before the gym's trainers loses every run | Catches at 14 can't win the Workers' fight alone | Not adopted: main keeps the starter |
+| Test 2 ran hours past its 5 | The last 2 workers ran hot alone and were paused for much of the time | Stopped at 17:07; their 2 runs aren't counted |
+| The agent has hardly trained on the fights that end most runs | Few runs reach them | runs16 starts runs at them from saved states, with nothing else changed |
+| Training may replace the fight starts in restarts/ | Each step keeps 20 states, and training saves more | Copies in runs/fight_starts for the paired check |

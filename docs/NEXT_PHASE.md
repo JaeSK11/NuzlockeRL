@@ -573,15 +573,21 @@ each run to the decisions. In order:
         training): the grind first is in main. Test 1 trained each catch
         to 14 before Mason and Colin. The catches came out at 14, but
         about 6 in 10 runs still died at step 58, and none got past
-        Darius. Test 2, running, also benches the starter at every Center
-        after the grind. The pass mark for both: more than one Pokémon
-        alive at Roark's door, at 14 to 16.
+        Darius. Test 2 also benched the starter at every Center after the
+        grind: no run got past Mason and Colin (0 of 41; §73), so main
+        keeps the starter. Neither met the pass mark: more than one
+        Pokémon alive at Roark's door, at 14 to 16.
       - **A Sticky Barb decides Darius** (§72). Jonathon's Onix holds one,
         and the Monferno's contact moves take it. With the barb, 0 of 37
         beat Darius. Taken off at the Center, through the party menu, 22
         of 38 paired replays won. The route now takes it off after each
         nurse (the user's yes). The Monferno still died in every Darius
         win. The starter check is dropped: no writes to the game.
+      - **runs16: training on the fights** (§73, running). From
+        checkpoint 1410, with saved starts at Mason and Colin and at
+        Jonathon added to restarts/, and nothing else changed. Pass
+        marks: after 50 updates, a paired check from those starts beats
+        1410's, and a Roark fight by more than one Pokémon at 14 to 16.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
