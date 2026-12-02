@@ -22,6 +22,7 @@ GYM_JONATHON_TO_DARIUS = ["right"] * 5 + ["up"] * 5 + ["left"]
 GYM_DARIUS_TO_ROARK = ["left", "up", "up", "up", "left"] + ["up"] * 5
 LEVEL_EVOLUTION = romdata.EVO_METHODS.index("level")
 NURSE = ((8, 6), "up")          # every Pokémon Center on the way: face the nurse across her counter
+STICKY_BARB = 288               # hurts its holder every turn; a contact move on its holder passes it on
 ROARK = 246
 ROARK_CAP = dict(nuzlocke.PLATINUM_KAIZO_CAPS)["Roark"]
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
@@ -312,7 +313,16 @@ class Runner:
         yield from self._talk_from(*NURSE)
         yield from self._text("yes")
         self.heals += 1
+        self._take_barbs()
         yield from self._bag()
+
+    def _take_barbs(self):
+        """After the nurse, a Sticky Barb comes off each party Pokémon, back into the bag, as a player
+        would take it off. Jonathon's Onix holds one and gives it to a Monferno that hits it with
+        Karate Chop; holding it, no Monferno beat Darius in 37 replays (PROGRESS §72)."""
+        for k, m in enumerate(gen4.read_party(self.nds)):
+            if m.item == STICKY_BARB and (out := bag.take_item(self.nds, k)) != "taken":
+                raise RouteError(f"a Sticky Barb on party slot {k}: {out}")
 
     def _bag(self):
         """Rare Candies, then each held item in the bag, each the caller's choice. ("candy",) takes

@@ -129,10 +129,11 @@ def test_a_held_item_is_taken_back_into_the_bag():
     """A Sticky Barb hurts its holder each turn, and a contact move on its holder passes it on:
     Jonathon's Onix gave one to every scripted Monferno that beat him (PROGRESS §72)."""
     import bag
-    nds = center(party_edits=[(1, MONFERNO, 27, None, STICKY_BARB)])
-    assert bag.take_item(nds, 1) == "taken"
-    assert gen4.read_party(nds)[1].item == 0
-    assert (STICKY_BARB, 1) in gen4.read_bag(nds, from_battle=False)["items"]
+    nds = center(party_edits=[(1, MONFERNO, 27, None, STICKY_BARB), (4, MONFERNO, 27, None, STICKY_BARB)])
+    assert bag.take_item(nds, 4) == "taken"
+    assert bag.take_item(nds, 1) == "taken"             # the party screen opens on slot 4, the last picked
+    assert [m.item for m in gen4.read_party(nds)][1::3] == [0, 0]
+    assert (STICKY_BARB, 2) in gen4.read_bag(nds, from_battle=False)["items"]
     assert bag.take_item(nds, 1) == "nothing_held" and bag.take_item(nds, 6) == "no_pokemon"
     free_to_walk(nds, gen4.read_location(nds).map_id)
 

@@ -4220,12 +4220,27 @@ whether the starter lives through Darius, not whether the gym is won.
 The scripted player's 0 of 30 at Darius in §69 was most likely the barb too.
 
 Taking a Sticky Barb off at each Center is a route change, within the
-rules (held items outside battle). It is not in main yet: it changes
-what every run meets from Jonathon on, so it is the user's call.
+rules (held items outside battle). It changes what every run meets from
+Jonathon on, so it was the user's call. They said yes: after each nurse,
+`Runner._take_barbs` takes a Sticky Barb off every party Pokémon, before
+the bag's choices. It needs no reward, mask or observation change. A
+test plants a barb in a Center fixture and runs a heal.
+
+That test found a bug in `take_item`. Opened from the field menu, the
+party screen comes back on the slot last picked, after its fade. Read
+during the fade, the cursor showed slot 0, so a take for slot 0 picked
+the Turtwig in slot 4. It now waits for the fade. The bag test takes
+from slot 4, then from slot 1.
+
+**The starter check is dropped.** The user kept the rule of no writes to
+the game, so the probe of §71 won't run. The question it would answer
+is narrower now anyway (above).
 
 | Issue | Cause | Resolution |
 |---|---|---|
 | No Monferno holding a Sticky Barb beat Darius (0 of 37) | Jonathon's Onix holds one, a contact move passes it on, and the game keeps it after the battle | Found by read-only replays; taken off, 22 of 38 paired replays beat Darius |
 | The route can't take an item off | Only giving items was scripted | `bag.take_item`, through the party menu, with a test |
-| Taking the barb off isn't in the route | It changes every run from Jonathon on | Open: the user's call |
+| Taking the barb off isn't in the route | It changes every run from Jonathon on | The user said yes: after each nurse, with a test |
+| A take for slot 0 picked the Pokémon in slot 4 | The party screen opens on the slot last picked, and the cursor was read during its fade | It waits for the fade; the bag test takes from two slots |
+| The starter check didn't run | The user kept the rule of no writes to the game | Dropped |
 | The Monferno dies in every Darius win | Not the barb: it died in all 27 wins, barb or not | Open |

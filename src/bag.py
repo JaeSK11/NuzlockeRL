@@ -309,7 +309,11 @@ def take_item(nds, party_slot: int) -> str:
             break
         _key(nds, "down" if (_menu_row(nds) or 0) < MENU_PARTY_ROW else "up")
     _key(nds, "a")
-    if not _until(nds, lambda: _party_up(nds) and _party_cursor(nds) is not None) or not _party_to(nds, party_slot):
+    if not _until(nds, lambda: _party_up(nds) and _party_cursor(nds) is not None):
+        _close(nds)
+        return "no_party"
+    nds.tick(30)                        # the screen opens on the slot last picked, once its fade is done
+    if not _party_to(nds, party_slot):
         _close(nds)
         return "no_party"
     _key(nds, "a")                      # the Pokémon's menu: field moves, SUMMARY, SWITCH, ITEM, CANCEL

@@ -366,6 +366,34 @@ def test_after_the_nurse_the_agent_uses_rare_candies_and_gives_held_items(tmp_pa
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")
+def test_after_the_nurse_a_sticky_barb_comes_off(tmp_path):
+    """A Sticky Barb hurts its holder every turn. Jonathon's Onix gives one to a Pokémon that hits it
+    with a contact move, and holding it, no Monferno beat Darius in 37 replays (PROGRESS §72). A
+    player takes it off, so the heal does, through the party menu."""
+    import battle_env as BE
+    import pynds
+    import route
+    import run_env as RE
+    import scenario
+    nds = pynds.PyNDS(ROM)
+    nds.load_state_from_file(FAINTED)
+    nds.tick(2)
+    party = scenario.read_party_data(nds)
+    k = next(i for i, m in enumerate(party) if m["hp"] > 0)
+    party[k]["item"] = route.STICKY_BARB
+    scenario.write_party(nds, party)
+    path = str(tmp_path / "barbed.state")
+    nds.save_state_to_file(path)
+    env = RE.RunEnv(start_state=path, route_actions=[("heal",)])
+    _, info = env.reset(seed=0)
+    while not env.end:
+        _, _, _, _, info = env.step(BE.BAG_DONE if info["decision"] in ("candy", "hold") else 0)
+    assert env.runner.heals == 1 and env.end == "no_badge"
+    assert all(m.item != route.STICKY_BARB for m in gen4.read_party(env.nds))
+    assert route.bag_count(env.nds, route.STICKY_BARB) == 1
+
+
+@pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")
 def test_no_rare_candy_takes_a_pokemon_past_the_cap(tmp_path):
     """The fixture's living Pokémon are at Roark's cap of 16 or over it, but one at 15."""
     import run_env as RE
