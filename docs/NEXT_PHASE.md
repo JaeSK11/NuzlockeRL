@@ -576,6 +576,11 @@ each run to the decisions. In order:
         Darius. Test 2, running, also benches the starter at every Center
         after the grind. The pass mark for both: more than one Pokémon
         alive at Roark's door, at 14 to 16.
+      - **A Sticky Barb decides Darius** (§72). Jonathon's Onix holds one,
+        and the Monferno's contact moves take it. With the barb, 0 of 37
+        beat Darius. Taken off at the Center, through the party menu, 22
+        of 38 paired replays won. Adding that to the route is the user's
+        call. The Monferno still died in every Darius win.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

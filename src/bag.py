@@ -1,4 +1,5 @@
-"""The overworld's Bag: use a Rare Candy on a party Pokémon, or give it an item to hold.
+"""The overworld's Bag: use a Rare Candy on a party Pokémon, or give it an item to hold; and the
+party screen's Item, Take, for an item a Pokémon holds.
 
 Acts only through button presses, from the overworld with the player free to walk, and reads
 RAM to confirm the result: the bag counts, and the party's level, species and held item. The
@@ -13,11 +14,12 @@ import gen4
 import overworld as O
 
 POCKET_TABS = ("items", "medicine", "balls", "tm_hm", "berries", "mail", "battle_items", "key_items")   # Right's order
-MENU_BAG_ROW = 2                # the field menu's rows: Pokédex, Pokémon, Bag
+MENU_PARTY_ROW, MENU_BAG_ROW = 1, 2     # the field menu's rows: Pokédex, Pokémon, Bag
 KEY_GAP = 10                    # frames after a press before the next; the cursor moves within a few
 SCREEN_FRAMES = 150             # frames for a screen to open or close, with the fade
 TEXT_GAP, FLOW_LIMIT = 20, 6000 # frames between A presses through text; frames a flow may run
 GIVE_FROM_CANCEL = 2            # Up presses from the first entry of an item's menu, which wraps to CANCEL, to reach GIVE
+ITEM_FROM_CANCEL = 2            # the same from the first entry of a party Pokémon's menu, to reach ITEM above CANCEL
 CLOSE_TRIES = 6                 # B presses to get from any bag screen back to the overworld
 
 MENU_CURSOR = (250, 105, 16)    # the field menu's orange outline, in the column x = 158
@@ -282,3 +284,47 @@ def give_item(nds, item_id: int, party_slot: int) -> str:
     if not _close(nds):
         return "not_closed"
     return "given" if held == item_id and changed else "unconfirmed"
+
+
+def take_item(nds, party_slot: int) -> str:
+    """From the overworld, take the item the party Pokémon at party_slot holds back into the bag: the
+    field menu's Pokémon, the Pokémon, ITEM, TAKE. Returns "taken" when it holds nothing and the bag's
+    count of the item rose; else why not: "busy", "no_pokemon", "nothing_held", "no_menu", "no_party",
+    "stuck", "not_closed", or "unconfirmed" (RAM disagrees). Ends back in the overworld, with the menus
+    closed."""
+    if gen4.field_task(nds):
+        return "busy"
+    party = gen4.read_party(nds)
+    if party_slot >= len(party):
+        return "no_pokemon"
+    item = party[party_slot].item
+    if not item:
+        return "nothing_held"
+    count = _count(nds, item)
+    _key(nds, "x")
+    if not _until(nds, lambda: _menu_row(nds) is not None, 60):
+        return "no_menu"
+    for _ in range(8):
+        if _menu_row(nds) == MENU_PARTY_ROW:
+            break
+        _key(nds, "down" if (_menu_row(nds) or 0) < MENU_PARTY_ROW else "up")
+    _key(nds, "a")
+    if not _until(nds, lambda: _party_up(nds) and _party_cursor(nds) is not None) or not _party_to(nds, party_slot):
+        _close(nds)
+        return "no_party"
+    _key(nds, "a")                      # the Pokémon's menu: field moves, SUMMARY, SWITCH, ITEM, CANCEL
+    nds.tick(20)
+    for _ in range(ITEM_FROM_CANCEL):
+        _key(nds, "up")
+    _key(nds, "a")                      # ITEM's menu: GIVE, TAKE, CANCEL
+    nds.tick(20)
+    _key(nds, "down")
+    _key(nds, "a")
+    if not _play(nds, lambda: gen4.read_party(nds)[party_slot].item == 0 and _party_up(nds)
+                 and _party_cursor(nds) is not None, lambda state: _key(nds, "b")):
+        _close(nds)
+        return "stuck"
+    held, got = gen4.read_party(nds)[party_slot].item, _count(nds, item) - count
+    if not _close(nds):
+        return "not_closed"
+    return "taken" if held == 0 and got == 1 else "unconfirmed"

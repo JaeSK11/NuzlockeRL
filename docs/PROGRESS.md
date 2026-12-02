@@ -4177,3 +4177,55 @@ and both were logged.
 | Could Mason and Colin, Jonathon or Darius be skipped? | A player would skip a fight that ends 60% of runs | No: every walk to Roark's mine scene crosses the Workers' sight, and the gym's way around its trainers is closed until the Coal Badge |
 | The starter check didn't run | A write to the game breaks the standing rule, and only the pasted review allowed it | Waits for the user's own yes |
 | The logs didn't say which Pokémon died where, or to what | Battle records held only the trainer, the outcome and the turns | Each battle records its deaths; the training logs count the commonest |
+
+## 72. A Sticky Barb from Jonathon's Onix decides Darius (2026-12-02)
+
+Goal: find why the gym runs lose to Darius, without a write to the game.
+
+**What the party holds.** §69's 20 Jonathon battle starts were replayed,
+2 seeds each, with the checkpoint's moves and with the scripted
+player's. Nothing was written to the game. Each replay logged the
+party's held items in the heal trip between Jonathon and Darius. At
+Jonathon's battle start, no Pokémon held anything. After it:
+- Jonathon's Onix holds a Sticky Barb. It hurts its holder by an eighth
+  of its HP each turn, and a contact move on the holder passes it to the
+  attacker. Gen 4 doesn't give it back after the battle, and the route
+  never takes items off.
+- The scripted player Karate Chops the Onix, so every one of its
+  Monferno that came through Jonathon held the barb: 32 of 32. So did 5
+  of the checkpoint's 15.
+- None of those 37 beat Darius. Without the barb, the checkpoint beat him
+  5 times in 10.
+
+**Taking it off.** `bag.take_item` takes a held item back into the bag
+through the party menu (Pokémon, the Pokémon, Item, Take), by button
+inputs only, and checks RAM after. A test takes a Sticky Barb off a
+Monferno at Oreburgh's Center. The replays then ran again with one
+change: after each nurse, a Sticky Barb any party Pokémon holds is taken
+off. The states, seeds and moves are the same, so each pair matches up
+to that Center. Every Jonathon result matched.
+
+| Moves by | Beat Jonathon | Beat Darius, barb kept | Beat Darius, barb taken off |
+|---|---|---|---|
+| The scripted player | 33 of 40 | 0 | 19 |
+| Checkpoint 1410, the barb picked up | 5 of 40 | 0 | 3 |
+| Checkpoint 1410, no barb | 11 of 40 | 5 | 5 |
+
+The pairs with no barb didn't change, as they shouldn't. In every Darius
+win, both ways, the Monferno still died, and one catch was left.
+
+So the barb, not the starter's type, decided most of these Darius
+losses. The starter check's question narrows: the type may decide
+whether the starter lives through Darius, not whether the gym is won.
+The scripted player's 0 of 30 at Darius in §69 was most likely the barb too.
+
+Taking a Sticky Barb off at each Center is a route change, within the
+rules (held items outside battle). It is not in main yet: it changes
+what every run meets from Jonathon on, so it is the user's call.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| No Monferno holding a Sticky Barb beat Darius (0 of 37) | Jonathon's Onix holds one, a contact move passes it on, and the game keeps it after the battle | Found by read-only replays; taken off, 22 of 38 paired replays beat Darius |
+| The route can't take an item off | Only giving items was scripted | `bag.take_item`, through the party menu, with a test |
+| Taking the barb off isn't in the route | It changes every run from Jonathon on | Open: the user's call |
+| The Monferno dies in every Darius win | Not the barb: it died in all 27 wins, barb or not | Open |

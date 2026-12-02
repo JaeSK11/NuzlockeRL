@@ -15,7 +15,8 @@ pytestmark = pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(CENT
                                 reason="needs the ROM and milestone 12_oreburgh_pokecenter (scripts/make_milestones.py)")
 
 RARE_CANDY, CHILAN_BERRY, WHITE_HERB = 50, 200, 214
-TURTWIG, LUCARIO = 387, 448
+TURTWIG, LUCARIO, MONFERNO = 387, 448, 391
+STICKY_BARB = 288
 
 
 def center(party_edits=()):
@@ -121,6 +122,18 @@ def test_a_second_item_swaps_with_the_first_and_the_first_returns_to_the_bag():
     assert gen4.read_party(nds)[3].item == WHITE_HERB
     bag_now = gen4.read_bag(nds, from_battle=False)
     assert bag_now["berries"] == [(CHILAN_BERRY, 1)] and WHITE_HERB not in [i for i, _ in bag_now["items"]]
+    free_to_walk(nds, gen4.read_location(nds).map_id)
+
+
+def test_a_held_item_is_taken_back_into_the_bag():
+    """A Sticky Barb hurts its holder each turn, and a contact move on its holder passes it on:
+    Jonathon's Onix gave one to every scripted Monferno that beat him (PROGRESS §72)."""
+    import bag
+    nds = center(party_edits=[(1, MONFERNO, 27, None, STICKY_BARB)])
+    assert bag.take_item(nds, 1) == "taken"
+    assert gen4.read_party(nds)[1].item == 0
+    assert (STICKY_BARB, 1) in gen4.read_bag(nds, from_battle=False)["items"]
+    assert bag.take_item(nds, 1) == "nothing_held" and bag.take_item(nds, 6) == "no_pokemon"
     free_to_walk(nds, gen4.read_location(nds).map_id)
 
 
