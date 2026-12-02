@@ -4111,3 +4111,69 @@ Darius, which ends its run. Two catches would share it and end near 16.
 | The longer grind costs catches | Up to 300 battles with Kaizo's wild Pokémon: 35 of 45 runs lost one | Open |
 | The heat guard stopped 3 workers at test 1's end | With few workers left, the CPU runs hotter | Test 2 runs each worker under the heat governor |
 | The background waiters never ended | In the shell the checks run in, grep is ugrep, and `grep -qv` on empty input exits 0 there (GNU grep exits 1) | Stopped; the new waiter counts the governor's exit lines |
+
+## 71. A second review: the fights can't be skipped, the starter check waits, and a death log (2026-12-02)
+
+Goal: act on a second review, of test 1 (§70).
+
+**The review.** Its reading of test 1:
+- Levels were not the wall at step 58. Catches at 14 died there as
+  often as catches at 9 to 13, and the level-27 starter died with them.
+  These fights are lost to items and moves, which is a matter of play.
+- The longer grind costs more than it gives: runs with two or more
+  catches fell from 47 of 73 to 18 of 45. Main keeps the shorter grind
+  (§70: to 13, up to 60 battles). Test 1's stays on the test branch.
+- Three fights account for nearly every death: Mason and Colin,
+  Jonathon, and Darius.
+
+Its next steps, in order:
+1. Check whether those fights can be walked around. If so, the walking
+   script skips them.
+2. If not, train on them. Their saved battle starts go in as restart
+   states, and nothing else changes.
+3. Read test 2 against its forecast, counting only the runs that enter
+   step 58 with two or more catches.
+
+It also asked for a log of which Pokémon died in the grind and what it
+was fighting, to tell bad play from bad luck. On the starter check, it
+would allow a write to memory with two limits: the written states stay
+out of restarts/ and never reach training, and the result is a hint
+only.
+
+**The fights can't be walked around.** §33 found both Workers and both
+gym trainers unavoidable. Checked again for the mine:
+- Roark stands at (18, 28) on B2F. The boulders east of him, which he
+  smashes in the scene, close that side. So a walk reaches him from the
+  west, north or south.
+- For each of those three tiles, `forced_trainers` finds that every walk
+  from the stairs crosses Mason's or Colin's sight. tests/test_fieldmap.py
+  checks the west tile, the one the route uses.
+- In the gym, vanilla's way past both trainers, by stairs and a bridge,
+  is closed by a Rock Smash boulder. Rock Smash needs the Coal Badge
+  (§33).
+
+So step 2 comes next, once test 2 frees the cores.
+
+**The starter check waits.** A probe is ready. It replays the 20
+Jonathon battle starts. In the heal trip before Darius, before the PC
+and the nurse, it writes a Grotle, Prinplup or Monferno over the
+starter. The written one keeps the starter's level, PID, IVs, EVs,
+trainer and held item, and gets the four strongest level-up moves by
+power, accuracy and same-type bonus. Nothing is saved. The session's
+permission check stopped it: the write breaks the standing rule of no
+writes to the game, and only the pasted review allowed it. It waits for
+the user's own yes.
+
+**A death log.** Each battle record now lists the Pokémon that died in
+it: the route step, the species and level, and what it was fighting.
+That is the trainer's name or "wild", and the foe in front at the
+battle's end. A run's end info gathers them (`deaths`), and the training
+logs count the ten commonest by step, Pokémon and foe. In a test, a
+Turtwig and a caught Zigzagoon died together to a wild Burmy at step 10,
+and both were logged.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| Could Mason and Colin, Jonathon or Darius be skipped? | A player would skip a fight that ends 60% of runs | No: every walk to Roark's mine scene crosses the Workers' sight, and the gym's way around its trainers is closed until the Coal Badge |
+| The starter check didn't run | A write to the game breaks the standing rule, and only the pasted review allowed it | Waits for the user's own yes |
+| The logs didn't say which Pokémon died where, or to what | Battle records held only the trainer, the outcome and the turns | Each battle records its deaths; the training logs count the commonest |

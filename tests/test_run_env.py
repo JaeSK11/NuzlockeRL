@@ -707,6 +707,7 @@ def test_the_starter_is_the_first_decision_and_picks_the_ball():
 def test_a_run_plays_its_battles_and_ends_on_a_wipe():
     """Turtwig against Barry, then Route 201's first wild Pokémon, with the env's first allowed
     action each time: the run's rules count the route, and a loss ends the run as a wipe."""
+    import romdata as R
     import run_env as RE
     env = RE.RunEnv()
     obs, info = env.reset(seed=0)
@@ -717,6 +718,10 @@ def test_a_run_plays_its_battles_and_ends_on_a_wipe():
     assert info["battles"][0] == {"trainer": 851, "outcome": "WON", "turns": info["battles"][0]["turns"]}
     assert info["end"] == "wipe" and term and not trunc
     assert "Route 201" in info["routes"] and info["dead"] >= 1
+    deaths = info["deaths"]                                            # for the logs: step, who, what it fought
+    assert info["battles"][-1]["died"] == deaths and "Turtwig" in [d[1] for d in deaths]
+    foe = R.species_name(env.battle.snap.enemy[0].species)
+    assert all(d[0] == env.runner.at and d[3:5] == ["wild", foe] for d in deaths)
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(FAINTED)), reason="needs the fainted fixture (scripts/make_milestones.py)")

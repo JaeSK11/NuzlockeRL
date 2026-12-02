@@ -413,9 +413,11 @@ def test_episode_stats_split_faints_by_strength_and_flag_results_the_game_contra
     assert stats["catch_battles"] == {} and "boss_fights" not in stats
     party = [["Shinx", 16, "caught"], ["Turtwig", 16, "starter"]]
     ends = [dict(eps[0], tally={"catch_battle.CAUGHT": 2}, caught_alive=1, caught_level=9, boss_fights=1,
-                 boss_parties=[party], team=2.0, caught=2, end_battle="Roark", balls_left=24, route_step=80),
+                 boss_parties=[party], team=2.0, caught=2, end_battle="Roark", balls_left=24, route_step=80,
+                 deaths=[[54, "Zubat", 13, "wild", "Geodude", 11], [81, "Shinx", 16, "Roark", "Cranidos", 16]]),
             dict(eps[1], caught_alive=0, caught_level=0, boss_fights=0, boss_parties=[], team=1.0,
-                 caught=0, end_battle="wild, Route 202", balls_left=30, route_step=12)]
+                 caught=0, end_battle="wild, Route 202", balls_left=30, route_step=12,
+                 deaths=[[54, "Zubat", 12, "wild", "Geodude", 10]])]
     run = episode_stats(ends)
     assert run["catch_battles"] == {"CAUGHT": 2}
     assert (run["mean_caught_alive"], run["max_caught_level"], run["boss_fights"]) == (0.5, 9, 1)
@@ -423,6 +425,7 @@ def test_episode_stats_split_faints_by_strength_and_flag_results_the_game_contra
     assert run["mean_team"] == 1.5 and "mean_team" not in stats
     assert (run["mean_caught"], run["mean_balls_left"]) == (1.0, 27.0) and "mean_caught" not in stats
     assert run["end_steps"] == {12: 1, 80: 1} and run["end_battles"] == {"Roark": 1, "wild, Route 202": 1}
+    assert run["deaths"] == {"54: Zubat vs Geodude": 2, "81: Shinx vs Cranidos": 1}
     assert stats["result_mismatches"] == 1, "a WON the game recorded as a loss; STUCK has no result to check"
 
 

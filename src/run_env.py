@@ -397,16 +397,17 @@ class RunEnv(gym.Env):
             obs, reward, term, trunc, info = self.battle.step(action)
             if term or trunc:
                 outcome, last, chance = info["outcome"], info, self.chance
-                for m in self.battle.snap.player:
-                    if m.hp == 0:
-                        self.run.fainted(m.pid)
+                died = [m for m in self.battle.snap.player if m.hp == 0 and m.pid not in self.run.dead]
+                for m in died:
+                    self.run.fainted(m.pid)
                 if outcome == "CAUGHT":         # paid through the team score, from the next event on
                     self.run.caught(self.battle.snap.enemy[self.battle.snap.enemy_active or 0].species)
                 if outcome == "WON" and self.trainer in BOSSES:
                     self.run.boss_beaten(BOSSES[self.trainer])
                     reward += BOSS_REWARD
                 self.battles.append({"trainer": self.trainer, "outcome": outcome, "turns": self.battle.turn,
-                                     **({"party": self._party_log()} if self.trainer in BOSSES else {})})
+                                     **({"party": self._party_log()} if self.trainer in BOSSES else {}),
+                                     **({"died": self._death_log(died)} if died else {})})
                 self.last_battle = (romdata.trainer_name(self.trainer) if self.trainer
                                     else f"wild, {gen4.read_location(self.nds).name}")
                 if outcome == "STUCK":
@@ -441,9 +442,19 @@ class RunEnv(gym.Env):
                         boss_fights=sum(b["trainer"] in BOSSES for b in self.battles),
                         boss_parties=[b["party"] for b in self.battles if "party" in b],
                         team=float(np.mean(self.team)) if self.team else 0.0, end_battle=self.last_battle,
-                        balls_left=sum(n for _, n in gen4.read_bag(self.nds)["balls"]), **self._caught_at_end())
+                        balls_left=sum(n for _, n in gen4.read_bag(self.nds)["balls"]), **self._caught_at_end(),
+                        deaths=[d for b in self.battles for d in b.get("died", ())])
         self._show_run(obs, info)
         return obs, reward, terminated, truncated, info
+
+    def _death_log(self, died) -> list:
+        """The Pokémon that just died, for the logs: the route step, each one's species and level, and
+        what it was fighting: the trainer's name or "wild", and the foe in front at the battle's end."""
+        snap = self.battle.snap
+        foe = snap.enemy[snap.enemy_active or 0]
+        against = romdata.trainer_name(self.trainer) if self.trainer else "wild"
+        return [[self.runner.at, romdata.species_name(m.species), m.level, against,
+                 romdata.species_name(foe.species), foe.level] for m in died]
 
     def _party_log(self) -> list:
         """The party of the battle that just ended, for the logs: each Pokémon's species, level,
