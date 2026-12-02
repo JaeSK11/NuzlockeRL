@@ -569,6 +569,13 @@ each run to the decisions. In order:
         Darius's team killed the starter in every gym win. 2 runs reached
         Roark, each as a lone catch, and lost. The scripted player's moves
         did no better. No team of more than one reached Roark.
+      - **Where the experience goes** (§70, a review's tests, no
+        training): the grind first is in main. Test 1 trained each catch
+        to 14 before Mason and Colin. The catches came out at 14, but
+        about 6 in 10 runs still died at step 58, and none got past
+        Darius. Test 2, running, also benches the starter at every Center
+        after the grind. The pass mark for both: more than one Pokémon
+        alive at Roark's door, at 14 to 16.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

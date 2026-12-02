@@ -4054,8 +4054,60 @@ Mason, Colin, Jonathon and Darius. Everything else is as in §69's second
 try: checkpoint 1410, the same test player and starts, and 12 cores for
 5 hours.
 
+**Test 1: the results.** 86 runs in 5 hours, with no errors. That is
+fewer than §69's 139, since the grind is longer. At the end, with few
+workers left, the heat guard stopped 3 of them, each in the grind at
+step 54. Those 3 runs aren't counted. A run can catch in the mine during
+the grind, so its number of catches can rise there.
+
+| | §69's second try: to 13, 60 battles | Test 1: to 14, 300 battles |
+|---|---|---|
+| Runs | 139 | 86 |
+| Reached the grind | 83 | 52 |
+| Came out of it | 73 | 45 |
+| Catch levels after it | 9 to 13, most at 11 | all at 14 |
+| Starter level after it | 26 or 27 | 26 to 28 |
+| Runs that lost a Pokémon in it | 42 of 73 | 35 of 45 |
+| Runs with two or more catches after it | 47 of 73 | 18 of 45 |
+| Ended at Mason and Colin (step 58) | 44 of 73 | 28 of 45 |
+| Reached the gym | 20 | 8 |
+| Reached Roark | 0 | 0 |
+
+- The grind did its part. Every catch came out at 14, and the level
+  gap to Mason's and Colin's Pokémon (9 to 12) is gone.
+- It costs catches. Over up to 300 battles, 35 of 45 runs lost a
+  Pokémon in it, so fewer runs kept two catches.
+- The gap wasn't the wall at step 58. About 6 in 10 runs still ended at
+  Mason and Colin: 16 of 27 with one catch and 12 of 18 with two,
+  against 15 of 26 and 24 of 38 in §69. 19 of the 28 were wipes, so the
+  level-27 starter died too.
+- 8 reached the gym, 6 of them with one catch. Jonathon ended 5 runs and
+  Darius 3. None got past Darius.
+- The pass mark isn't met: no run reached Roark.
+
+**Test 2: the starter benched.** On top of test 1: from the grind's end
+on, each Center visit leaves a Pokémon over Roark's cap in the PC. These
+are the walk to the Workers' corridor and its mend (steps 56 and 57),
+the mend after the Rock Smash demonstration (63), and the trip before
+Darius (66). So the starter goes to the PC before Mason and Colin, and
+the catches fight from there. The grind's own heal stays uncapped, since
+catches can't train there alone (§69). The starts and seeds are test
+1's, so each run matches its test 1 twin until step 56. It started at
+08:38 on 2026-12-02, on 12 cores for 5 hours. Each worker runs under the
+heat governor this time, which pauses it at 97 °C instead of letting the
+guard stop it.
+
+A forecast, written before the results: with the starter benched, the
+catches take all of the trainers' 4,067 experience. A lone catch at 14
+would likely pass 16 after Jonathon and be benched at the trip before
+Darius, which ends its run. Two catches would share it and end near 16.
+
 | Issue | Cause | Resolution |
 |---|---|---|
 | The run trains the starter past the cap and starves the catches | The grind's levels and the trainers' experience go mostly to the starter, which is benched at Roark | Test 1 trains each catch near the cap before the gym's trainers; test 2 benches the starter |
 | The grind first was only on a test branch | §69 tested it there | In main, with a test |
 | The review's starter test can't run as written | Every saved state past step 12 holds Chimchar | Open: a write to memory, for this check only, is the user's call |
+| Training each catch to 14 didn't get a team to Roark | The level gap wasn't the wall: about 6 in 10 runs still died at Mason and Colin, the starter too | Test 2 benches the starter |
+| The longer grind costs catches | Up to 300 battles with Kaizo's wild Pokémon: 35 of 45 runs lost one | Open |
+| The heat guard stopped 3 workers at test 1's end | With few workers left, the CPU runs hotter | Test 2 runs each worker under the heat governor |
+| The background waiters never ended | In the shell the checks run in, grep is ugrep, and `grep -qv` on empty input exits 0 there (GNU grep exits 1) | Stopped; the new waiter counts the governor's exit lines |
