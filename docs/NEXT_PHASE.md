@@ -585,9 +585,12 @@ each run to the decisions. In order:
         win. The starter check is dropped: no writes to the game.
       - **runs16: training on the fights** (§73, running). From
         checkpoint 1410, with saved starts at Mason and Colin and at
-        Jonathon added to restarts/, and nothing else changed. Pass
-        marks: after 50 updates, a paired check from those starts beats
-        1410's, and a Roark fight by more than one Pokémon at 14 to 16.
+        Jonathon added to restarts/, and nothing else changed. With its
+        own lead, the starter, the policy beats Mason and Colin 40 of 40
+        and Jonathon 37 of 40. The wall is the grind after the gym (step
+        73): 130 of 212 runs end there, as the catches arrive at about
+        level 4 and grind alone. Next is the user's call: keep runs16 as
+        it is, or keep the starter through that grind.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

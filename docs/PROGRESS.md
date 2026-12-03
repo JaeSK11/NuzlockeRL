@@ -4308,14 +4308,86 @@ counted.
    states in restarts/, so copies are kept in runs/fight_starts.
 2. As before: a Roark fight by more than one Pokémon, at 14 to 16.
 
+**Checkpoint 1410's half of the paired check** (run on 2 spare cores
+while runs16 trains):
+
+| Starts (20, 2 seeds each) | Got past | Ended with only the starter alive | Wiped |
+|---|---|---|---|
+| Step 58, Mason and Colin | 8 of 40 | 30 | 2 |
+| Step 65, Jonathon | 4 of 40 | 7 | 29 |
+
+At step 58 the first Worker's fight was won in 37 of 40. But in 27 of
+them the last catch died during it, so the run ended right after, with
+only the over-cap starter alive (3 more ended that way in a wild battle
+on the walk). So the Workers' fight is lost through the catches, not the
+starter. At Jonathon, the fight itself is lost: 29 of 40.
+
 These are the starts runs16 trains on. So the first mark shows the fights
 being learned, not carried over to new teams. The second mark tests that.
 If the first fails after 50 updates, the fights get too few runs to
 learn from at this share. Then a larger share at those steps would be the
 next change, and that is the user's call.
 
+**runs16 after 50 updates (checkpoint 1460).** 212 runs: 111 fresh, 57
+from a saved state and 44 from a saved catch battle. None fought Roark.
+
+The first mark, as written, failed:
+
+| From the saved fight starts (40 each) | 1410 got past | 1460 got past |
+|---|---|---|
+| Step 58, Mason and Colin | 8 | 5 |
+| Step 65, Jonathon | 4 | 1 |
+
+But it tested a team the policy never fields. In all 80 of those starts
+a catch leads, because the test player that saved them put its
+lowest-level catch in front at each PC. The policy kept its lead in
+4,473 of 4,525 lead choices, so in its own runs the starter leads. So the
+check ran again from a step earlier, where the policy picks its own team
+and lead at a Center: from step 56 to the end of step 58, and from step
+62 to the end of step 65.
+
+| From a step earlier, the policy's own lead (40 each) | 1410 got past | 1460 got past |
+|---|---|---|
+| Step 58, Mason and Colin | 40 | 40 |
+| Step 65, Jonathon | 34 | 37 |
+
+- The starter led in all 160 replays. With it in front, the gym's
+  trainers aren't the wall. 1460 beat Jonathon in 6 pairs that 1410
+  lost, and lost 3 that 1410 won.
+- The catches never fought. They came through at level 4 to 6, and
+  a few at 10 or 11.
+
+**Where runs16's runs end.** 130 of its 212 runs ended at step 73, the
+grind to 16 after the gym (73 of the 111 fresh ones). The trainers ended
+few: 3 at step 58, 18 at step 65 and 5 at step 67.
+- At step 72's Center, the route leaves the over-cap starter in the PC.
+  So a catch at about level 4 grinds alone in the mine, which §69 found
+  catches can't do.
+- Eight of the ten commonest deaths were there: a Zigzagoon or a Burmy,
+  to the mine's Zubat, Sandshrew, Magby, Geodude, Phanpy and Rhyhorn.
+- The starter took the experience before that. It leads every fight,
+  and it got 1,194 of the 1,239 Rare Candies given.
+- In runs15, on the route before §70 and §72, most runs ended at Jonathon
+  and Darius. With the barb taken off, the starter now carries the gym.
+
+So the wall isn't the gym's fights but the team: the catches reach the
+last grind at about level 4, and can't train there alone. A larger share
+of starts at the fights wouldn't help. The next step is the user's call:
+1. Change nothing, and keep runs16 going. 6 runs in 10 now reach step 73,
+   so the agent finally gets that signal: a candy to a catch, or a catch
+   switched in to share a fight's experience. Read it again at update
+   1510, by the runs ending at step 73, the candies given to catches and
+   the highest catch level.
+2. Keep the starter through the step-73 grind, and leave it in the PC
+   only at the last Center before Roark (step 79). A catch could then
+   share fights with the starter beside it. That is a route change.
+
+runs16 goes on unchanged meanwhile.
+
 | Issue | Cause | Resolution |
 |---|---|---|
+| The first pass mark failed: fewer got past the fights at 1460 than at 1410 | The saved starts have a catch leading, a team the policy never fields | Run again from a step earlier, with the policy's own lead: 40 of 40 past Mason and Colin both times, and 37 against 34 past Jonathon |
+| Most of runs16's runs end in the grind after the gym: 130 of 212 | The starter leads every fight and gets the candies, so the catches reach step 73 at about level 4, and step 72 leaves the starter in the PC | Open: the user's call |
 | Test 2's forecast was wrong | It assumed the catches would get past Mason and Colin | None did: 0 of 41, and 0 of 18 with two catches, against 6 of 17 twins with the starter kept |
 | Benching the starter before the gym's trainers loses every run | Catches at 14 can't win the Workers' fight alone | Not adopted: main keeps the starter |
 | Test 2 ran hours past its 5 | The last 2 workers ran hot alone and were paused for much of the time | Stopped at 17:07; their 2 runs aren't counted |
