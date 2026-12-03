@@ -35,9 +35,8 @@ ROUTE203_HEAL = (("walk", (186, 758)),) + JUBILIFE_HEAL
 GATE_HEAL = (("exit", 344),) + ROUTE203_HEAL + (("walk", (246, 749)), ("exit", 258))
 OREBURGH_HEAL = (("exit", 48), ("heal",), ("exit", 45))
 MINE_HEAL = (("exit", 198), ("exit", 45)) + OREBURGH_HEAL + (("exit", 198), ("exit", 199))
-# For the grind to Roark's cap: its nurse leaves a Pokémon over the cap in the PC (gym_trip's cap).
-MINE_B1F_HEAL = (("exit", 45), ("exit", 48), ("heal", ROARK_CAP), ("exit", 45), ("exit", 198))
-# The same trip for the grind before the mine's trainers: no cap, so the starter can stay.
+# From the mine's first floor to Oreburgh's Pokémon Center and back, for both grinds there: no
+# cap, so the starter can stay.
 MINE_B1F_TRIP = (("exit", 45), ("exit", 48), ("heal",), ("exit", 45), ("exit", 198))
 
 
@@ -115,10 +114,11 @@ ROUTE = [
     ("steps", GYM_JONATHON_TO_DARIUS), ("steps", GYM_DARIUS_TO_ROARK),
     # Past Darius, out to the mine: the party trains to Roark's cap once the gym's trainers can't push it over
     ("steps", gym_back(GYM_DOOR_TO_JONATHON, GYM_JONATHON_TO_DARIUS, GYM_DARIUS_TO_ROARK)), ("exit", 45), ("exit", 198),
-    # Only the Pokémon that fight gain experience, so one over the cap goes to the PC first, or it
-    # would lead every battle and the ones under the cap would meet Roark untrained.
-    ("mend", MINE_B1F_HEAL, ROARK_CAP),
-    ("grind", ROARK_CAP, MINE_FLOOR, MINE_B1F_HEAL),
+    # The starter stays for it (§74, the user's call): with it in the PC, catches at about 4
+    # grinding alone ended most of runs16's runs. Only the Pokémon that fight gain experience, so
+    # a catch trains by sharing battles with it. The last Center before Roark leaves it in the PC.
+    ("mend", MINE_B1F_TRIP),
+    ("grind", ROARK_CAP, MINE_FLOOR, MINE_B1F_TRIP),
     ("exit", 45), ("exit", 47), ("steps", GYM_DOOR_TO_JONATHON), ("steps", GYM_JONATHON_TO_DARIUS), ("steps", GYM_DARIUS_TO_ROARK),
     ("mend", gym_trip(GYM_DOOR_TO_JONATHON, GYM_JONATHON_TO_DARIUS, GYM_DARIUS_TO_ROARK, cap=ROARK_CAP), ROARK_CAP),
     ("talk_from", (5, 4), "up"), ("text", "yes"),      # Roark

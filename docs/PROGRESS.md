@@ -4393,3 +4393,57 @@ runs16 goes on unchanged meanwhile.
 | Test 2 ran hours past its 5 | The last 2 workers ran hot alone and were paused for much of the time | Stopped at 17:07; their 2 runs aren't counted |
 | The agent has hardly trained on the fights that end most runs | Few runs reach them | runs16 starts runs at them from saved states, with nothing else changed |
 | Training may replace the fight starts in restarts/ | Each step keeps 20 states, and training saves more | Copies in runs/fight_starts for the paired check |
+
+## 74. The starter stays through the grind after the gym, and runs17 (2026-12-03)
+
+Goal: act on the user's call after §73.
+
+**runs16's end.** It ran 40 more updates, to 1500, while the user
+decided. Nothing turned: 119 of its 179 runs ended at step 73, catches
+got 29 of 975 Rare Candies, and it switched 13 times. It was stopped
+after checkpoint 1500.
+
+**The user's call.** Of §73's two options, the user chose to keep the
+starter through the grind after the gym (step 73).
+
+**The change.**
+- Step 72's Center trip and step 73's grind used a heal with Roark's
+  cap, which left the over-cap starter in the PC. Both now use the mine's
+  uncapped trip, as the grind before the Workers does (§69).
+- So the last Center before Roark (step 79) is now the only one after
+  the gym's trainers that leaves a Pokémon over the cap in the PC.
+- The grind still runs until every party Pokémon is at 16, or for 60
+  battles. With the starter in the party, that means the catches.
+- A catch gains experience only in the battles it is sent into. So it
+  trains by switching in beside the starter, or by Rare Candies. That is
+  for the agent to learn: the reward, masks and observation don't change.
+- Tests: in the mine grind test, the Pokémon over the cap (a Garchomp in
+  the fixture) is now in the party at the grind's first battle, and in
+  the PC at Roark's tile. A new test checks that no heal between Darius
+  and the last Center has a cap.
+- Restart states saved at step 73 no longer match the route, so runs17
+  leaves them out.
+
+**runs17.** It started at 10:01 on 2026-12-03 from runs16's checkpoint
+1500. It has runs16's restart states up to step 67: 427 states at 22
+steps. Every other setting is runs16's.
+
+A forecast, written before it runs: the starter leads every fight, so it
+will win the grind's battles and take their experience. The catches will
+stay at about 4. Most runs would then reach Roark with a low-level catch,
+once the starter goes to the PC, and lose to him. So more runs should end
+at Roark (step 81), and fewer at step 73.
+
+**Pass marks for runs17,** for updates 1501 to 1550 (about 8 hours):
+1. Fewer runs end at step 73 than runs16's 130 of 212.
+2. Some runs fight Roark.
+3. As before: a Roark fight by more than one Pokémon, at 14 to 16.
+
+Also to watch: Rare Candies given to catches (runs16: 45 of 1,239 in its
+first 50 updates), and switches (66).
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| Catches reached the grind after the gym at about level 4, and grinded alone | The route left the over-cap starter in the PC before that grind | The user's call: the starter stays for it, and only the last Center before Roark leaves it in the PC |
+| The first stop of runs16 didn't stop it | Not found for sure. The stop found the trainer with `pgrep -f`, whose pattern also matched the waiter's own shell | Stopped by its process ID |
+| A watcher for runs16 would never have ended | `pgrep -f` matched the watcher's own shell, whose command line holds the pattern | Stopped. runs17's watcher waits on the trainer's process ID |

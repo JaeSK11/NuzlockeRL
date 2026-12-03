@@ -589,8 +589,13 @@ each run to the decisions. In order:
         own lead, the starter, the policy beats Mason and Colin 40 of 40
         and Jonathon 37 of 40. The wall is the grind after the gym (step
         73): 130 of 212 runs end there, as the catches arrive at about
-        level 4 and grind alone. Next is the user's call: keep runs16 as
-        it is, or keep the starter through that grind.
+        level 4 and grind alone.
+      - **runs17: the starter through the grind after the gym** (§74,
+        running; the user's call). Only the last Center before Roark
+        leaves it in the PC. From runs16's checkpoint 1500. Pass marks
+        after 50 updates: fewer runs end at step 73 than runs16's 130 of
+        212, some runs fight Roark, and a Roark fight by more than one
+        Pokémon at 14 to 16.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

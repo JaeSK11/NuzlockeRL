@@ -452,9 +452,10 @@ def test_grinding_goes_on_until_every_party_pokemon_has_the_level(tmp_path):
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")
 def test_past_darius_the_party_trains_to_roarks_cap_in_the_mine(tmp_path):
-    """From Roark's tile, the gym's trainers beaten: back out to Oreburgh Mine, where the Pokémon
-    over his cap goes to the PC first, so the one under it fights the wild battles there until it
-    is at his cap, and back up to him."""
+    """From Roark's tile, the gym's trainers beaten: back out to Oreburgh Mine, where the one
+    under his cap fights the wild battles until it is at his cap, with the one over it kept in
+    the party (§74), and back up to him. The last Center before him leaves the one over it in
+    the PC."""
     import pynds
     import romdata as R
     import route
@@ -469,12 +470,12 @@ def test_past_darius_the_party_trains_to_roarks_cap_in_the_mine(tmp_path):
     scenario.write_party(nds, [gyarados, garchomp])
     path = str(tmp_path / "under_cap.state")
     nds.save_state_to_file(path)
-    k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
+    k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_TRIP))
     env = RE.RunEnv(start_state=path, route_actions=route.ROUTE[k - 4:-2])    # the steps back to the mend before Roark
     obs, info = env.reset(seed=0)
     info = take_all(env, info)                                          # the bag stays as it is
     assert info["decision"] == "battle" and gen4.read_location(env.nds).map_id == 198
-    assert [m.species for m in gen4.read_party(env.nds)] == [gyarados["species"]]   # Garchomp is in the PC
+    assert [m.species for m in gen4.read_party(env.nds)] == [gyarados["species"], garchomp["species"]]
     info = play_out(env, info)
     assert info["end"] == "no_badge" and env.runner.heals >= 1
     assert gen4.read_location(env.nds).map_id == 47 and gen4.read_player_tile(env.nds)[:2] == (5, 4)
@@ -511,7 +512,7 @@ def test_a_sign_walked_into_is_read_and_the_walk_goes_on():
     to the Pokémon Center ended there, as a story scene, in 5 of runs12's first 8 runs."""
     import route
     import run_env as RE
-    k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
+    k = route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_TRIP))
     env = RE.RunEnv(start_state=BEFORE_ROARK, route_actions=route.ROUTE[k - 4:k - 1] + [("exit", 45), ("exit", 48)])
     obs, info = env.reset(seed=0)
     assert env.end == "no_badge" and "error" not in info
@@ -860,5 +861,16 @@ def test_the_mine_grind_comes_before_the_gyms_trainers():
     to the level-10 wild Pokémon alone."""
     import route
     k = route.ROUTE.index(("grind", 13, route.MINE_FLOOR, route.MINE_B1F_TRIP))
-    assert k < route.ROUTE.index(("walk", (17, 28))) < route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_HEAL))
+    assert k < route.ROUTE.index(("walk", (17, 28))) < route.ROUTE.index(("grind", route.ROARK_CAP, route.MINE_FLOOR, route.MINE_B1F_TRIP))
     assert [a for a in route.MINE_B1F_TRIP if a[0] == "heal"] == [("heal",)]
+
+
+def test_only_the_last_center_before_roark_has_his_cap():
+    """§74, the user's call: the grind after the gym keeps the starter too, so a catch can share
+    its battles. The one heal after the gym's trainers that leaves a Pokémon over Roark's cap in
+    the PC is the last, before him."""
+    import route
+    darius = route.ROUTE.index(("steps", route.GYM_JONATHON_TO_DARIUS))
+    between = repr(route.ROUTE[darius + 1:-3])                         # the grind and its trips
+    assert "('heal',)" in between and "('heal', " not in between
+    assert route.ROUTE[-3][2] == route.ROARK_CAP and f"('heal', {route.ROARK_CAP})" in repr(route.ROUTE[-3])
