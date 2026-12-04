@@ -32,6 +32,7 @@ MOVE_XY = [(64, 40), (192, 40), (64, 115), (192, 115)]
 PARTY_XY = [(64, 28), (192, 36), (64, 76), (192, 84), (64, 124), (192, 132)]   # party-menu positions 0-5
 SHIFT_XY = (128, 110)           # confirm button of the party submenu, also in the forced switch
 N_ACTIONS = 11                  # 0-3 move slot, 4-8 switch to party position 1-5, 9 throw a ball, 10 run
+SWITCH_ACTIONS = (4, 5, 6, 7, 8)  # switch to party position 1-5
 BALL_ACTION = 9                 # the first ball in the Poké Balls pocket, when the caller allows a catch
 RUN_ACTION = 10                 # RUN on the action menu, in a wild battle
 SETTLE = 20                     # frames to wait after the prompt rises; earlier taps are dropped

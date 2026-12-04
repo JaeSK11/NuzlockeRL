@@ -591,11 +591,18 @@ each run to the decisions. In order:
         73): 130 of 212 runs end there, as the catches arrive at about
         level 4 and grind alone.
       - **runs17: the starter through the grind after the gym** (§74,
-        running; the user's call). Only the last Center before Roark
-        leaves it in the PC. From runs16's checkpoint 1500. Pass marks
-        after 50 updates: fewer runs end at step 73 than runs16's 130 of
-        212, some runs fight Roark, and a Roark fight by more than one
-        Pokémon at 14 to 16.
+        the user's call). Only the last Center before Roark leaves it in
+        the PC. From runs16's checkpoint 1500. Almost no run ends at step
+        73 now, and most reach Roark, but each loses there with a lone
+        catch at about level 4 (§75): the starter takes the grind's
+        experience, and the policy never leads with a catch or switches.
+      - **runs18: exploring switch training** (§75, running; the user's
+        call). Scripted, a catch that leads and switches to the starter
+        goes from 4 to 13 in the grind. runs18 adds extra entropy bonuses
+        at lead choices and at a battle's first turn with a switch, from
+        runs17's checkpoint 1630. Pass marks after 50 updates: more lead
+        changes and switches, higher catches, and a Roark fight at 14 to
+        16 by a catch or more than one Pokémon.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

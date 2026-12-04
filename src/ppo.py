@@ -32,6 +32,12 @@ class Config:
     ent_coef: float = 0.01
     ball_ent_coef: float = 0.0      # extra entropy bonus at decisions where ball_action is legal
     ball_action: int | None = None  # the env's throw-a-ball action (battle_env.BALL_ACTION), if any
+    # Extra entropy bonuses for a catch's switch training (PROGRESS §75): at each lead choice
+    # (info["decision"] "lead"), and at a battle's first decision (info["turn"] 0, not a forced
+    # switch) where one of switch_actions is legal. Each is kept with its decision (Collector).
+    lead_ent_coef: float = 0.0
+    switch_ent_coef: float = 0.0
+    switch_actions: tuple = ()      # the env's switch actions (battle_env.SWITCH_ACTIONS), if any
     vf_coef: float = 0.5
     max_grad_norm: float = 0.5
     hidden: int = 64
@@ -39,7 +45,7 @@ class Config:
 
 
 Transition = collections.namedtuple(
-    "Transition", "env_id obs mask action logp value reward terminated truncated next_value")
+    "Transition", "env_id obs mask action logp value reward terminated truncated next_value bonus", defaults=(0.0,))
 
 
 def _layer(n_in: int, n_out: int, std: float) -> nn.Linear:
@@ -147,7 +153,7 @@ class Rollout:
         return {"obs": torch.stack(cols.obs), "mask": torch.stack(cols.mask),
                 "action": torch.tensor(cols.action), "logp": torch.tensor(cols.logp),
                 "value": torch.from_numpy(values), "advantage": torch.from_numpy(adv),
-                "return": torch.from_numpy(adv + values)}
+                "return": torch.from_numpy(adv + values), "bonus": torch.tensor(cols.bonus, dtype=torch.float32)}
 
 
 def _player_faints(info: dict) -> int:
@@ -180,11 +186,22 @@ def _result_mismatch(e: dict) -> bool:
     return want is not None and e.get("result_mask") is not None and not e["result_mask"] & want
 
 
+def extra_bonus(info: dict, mask: np.ndarray, cfg: Config | None) -> float:
+    """A decision's extra entropy bonus, from Config.lead_ent_coef and switch_ent_coef."""
+    if cfg is None:
+        return 0.0
+    if info.get("decision") == "lead":
+        return cfg.lead_ent_coef
+    if info.get("turn") == 0 and not info.get("forced_switch") and mask[list(cfg.switch_actions)].any():
+        return cfg.switch_ent_coef
+    return 0.0
+
+
 class Collector:
     """Acts on pool batches and pairs each env's result with the action that caused it."""
 
-    def __init__(self, agent: Agent, norm: ObsNorm, generator=None):
-        self.agent, self.norm, self.generator = agent, norm, generator
+    def __init__(self, agent: Agent, norm: ObsNorm, generator=None, cfg: Config | None = None):
+        self.agent, self.norm, self.generator, self.cfg = agent, norm, generator, cfg
         self.pending: dict[int, tuple] = {}
         self.returns = collections.defaultdict(float)
         self.lengths = collections.defaultdict(int)
@@ -211,7 +228,8 @@ class Collector:
                     final = torch.as_tensor(batch.final_obs[row], dtype=torch.float64).flatten()[None]
                     next_value = self.agent.value(self.norm(final)).item()
                 reward = float(batch.rewards[row])
-                rollout.add(Transition(env, *self.pending[env], reward, terminated, truncated, next_value))
+                *taken, bonus = self.pending[env]
+                rollout.add(Transition(env, *taken, reward, terminated, truncated, next_value, bonus))
                 info = batch.final_infos[row] if terminated or truncated else batch.infos[row]
                 self.returns[env] += reward
                 self.lengths[env] += 1
@@ -226,7 +244,8 @@ class Collector:
                                      **{k: info[k] for k in ("caught_alive", "caught_level", "boss_fights", "boss_parties", "team",
                                                              "caught", "end_battle", "balls_left", "deaths")
                                         if k in info}})
-            self.pending[env] = (obs[row], mask[row], action[row].item(), logp[row].item(), value[row].item())
+            self.pending[env] = (obs[row], mask[row], action[row].item(), logp[row].item(), value[row].item(),
+                                 extra_bonus(batch.infos[row], masks[row], self.cfg))
         return action.numpy()
 
 
@@ -257,7 +276,7 @@ def ppo_update(agent: Agent, optimizer, data: dict, cfg: Config, generator=None)
                 adv = (adv - adv.mean()) / (adv.std() + 1e-8)
             policy_loss = torch.max(-adv * ratio, -adv * ratio.clamp(1 - cfg.clip, 1 + cfg.clip)).mean()
             value_loss = 0.5 * (value - data["return"][i]).pow(2).mean()
-            bonus = cfg.ent_coef
+            bonus = cfg.ent_coef + data["bonus"][i]
             if cfg.ball_action is not None:
                 bonus = bonus + cfg.ball_ent_coef * data["mask"][i][:, cfg.ball_action].float()
             loss = policy_loss + cfg.vf_coef * value_loss - (bonus * entropy).mean()
@@ -410,7 +429,7 @@ def train(env_fns, run_dir: str, total_decisions: int, seed: int = 0, cfg: Confi
             optimizer.load_state_dict(ckpt["optimizer"])
             for group in optimizer.param_groups:
                 group["lr"] = cfg.lr
-        collector = Collector(agent, norm, generator)
+        collector = Collector(agent, norm, generator, cfg)
 
         def checkpoint():
             return save_checkpoint(run_dir, {

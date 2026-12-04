@@ -4447,3 +4447,100 @@ first 50 updates), and switches (66).
 | Catches reached the grind after the gym at about level 4, and grinded alone | The route left the over-cap starter in the PC before that grind | The user's call: the starter stays for it, and only the last Center before Roark leaves it in the PC |
 | The first stop of runs16 didn't stop it | Not found for sure. The stop found the trainer with `pgrep -f`, whose pattern also matched the waiter's own shell | Stopped by its process ID |
 | A watcher for runs16 would never have ended | `pgrep -f` matched the watcher's own shell, whose command line holds the pattern | Stopped. runs17's watcher waits on the trainer's process ID |
+
+## 75. runs17 reaches Roark with a lone catch, and runs18 explores switch training (2026-12-04)
+
+Goal: read runs17 against §74's pass marks, and act on it.
+
+**runs17's read.**
+
+| | runs16 | runs17, updates 1501 to 1550 | runs17, 1551 to 1616 |
+|---|---|---|---|
+| Runs ending at step 73, the grind after the gym | 130 of 212 | 4 of 149 | 0 of 208 |
+| Runs ending at Roark (step 81) | almost none | 115 of 149 | 189 of 208 |
+| Rare Candies given to catches | 45 of 1,239 | 25 of 1,139 | 21 of 1,420 |
+| Lead changes | | 6 of 4,823 | 7 of 6,625 |
+| Switches, not forced | 66 | 9 | 7 |
+
+Pass marks 1 and 2 are met: fewer runs end at step 73, and most runs
+fight Roark. Pass mark 3 is not. Every Roark fight was lost to his first
+Pokémon, Bonsly, after one faint: a lone Zigzagoon (267 times) or Burmy
+(37). The highest caught level in an update was 4 to 6 in most updates
+(median 5, then 4), and at most 17.
+
+**The starter at the grind.** In runs17's 20 restart states at step 73,
+the starter is a level 33 Monferno, twice Roark's cap. It evolves into
+an Infernape at 34 during the grind. At the last Center before Roark it
+goes to the PC, and the catch fights alone.
+
+**Why the catches stay low.** A Pokémon gains experience only in the
+battles it is sent into. The grind takes a heal trip whenever the party
+is hurt, and each trip asks which Pokémon leads. The policy almost never
+changes the lead or switches. The reward isn't what's missing: the team
+score already pays a catch's levels while it is at or under the cap.
+
+**Check: switch training, scripted.** A scratchpad script played runs17's
+20 step-73 starts with checkpoint 1610, in two ways:
+- Scripted: at each lead choice the lowest-level catch leads; in battle,
+  a catch that is out switches to the starter whenever the game allows;
+  at each PC choice every Pokémon is taken along. The policy makes every
+  other choice.
+- The policy alone.
+
+| | Runs | Zigzagoon after the grind | Deaths | Switches |
+|---|---|---|---|---|
+| Scripted | 3 | level 13 in all 3 (from 4) | 0 | 59 to 63 |
+| Policy alone | 8 | level 4 in all 8 | 0 | 0 |
+
+Both were stopped early, since every run of each gave the same result.
+- So switch training works, but 60 battles bring a catch from 4 to 13,
+  short of the cap of 16. The grind before Mason and Colin (step 54)
+  also runs 60 battles with the starter, so switch training in both
+  grinds gives a catch twice as many battles.
+- The first scripted try left the PC choices to the policy. With the
+  Zigzagoon leading, the policy took it at the next PC choice and left
+  the Infernape in the PC, a party order it never trained on. The lone
+  Zigzagoon then lost in the mine. The script now takes every Pokémon.
+
+**The user's call.** Of four options (an exploration bonus, switch
+training scripted into the grinds, the bonus with a longer grind, or no
+change), the user chose the exploration bonus.
+
+**The change.**
+- `ppo.Config` gets `lead_ent_coef` and `switch_ent_coef`. Each is an
+  extra entropy bonus: at each lead choice, and at a battle's first
+  decision (turn 0, not a forced switch) where a switch is legal. Like
+  the ball's bonus (§49), they only make the policy try those choices
+  more. The reward, masks and observation don't change.
+- The Collector works out each decision's bonus as it acts, from the
+  decision's info and mask, and keeps it with the decision. The update
+  adds it to the plain bonus. The stored observations are normalized, so
+  a decision's kind can't be read back from them reliably.
+- `train_ppo.py` takes `--lead-ent-coef` and `--switch-ent-coef`.
+  `battle_env.SWITCH_ACTIONS` names the switch actions, 4 to 8.
+- Tests: the extra bonus spreads the policy only where it is kept. The
+  Collector keeps the lead bonus at a lead choice and the switch bonus at
+  a first turn with a switch, and none past the first turn, at a forced
+  switch, with no switch to make, or at a PC choice.
+- A risk: the first-turn bonus applies when the starter leads too, where
+  a switch sends a weak catch into the foe's first hit.
+
+**runs18.** From runs17's checkpoint 1630 and its restart states, with
+its settings plus `--lead-ent-coef 0.1 --switch-ent-coef 0.1`, the
+ball's 0.1.
+
+**Pass marks for runs18,** for updates 1631 to 1680:
+1. More lead changes than runs17's 6 of 4,823 in its first 50 updates,
+   and more switches than its 9.
+2. Higher catches: the median of each update's highest caught level
+   above runs17's 5.
+3. As before: a Roark fight by more than one Pokémon at 14 to 16, or by
+   a catch at 14 to 16.
+
+Also to watch: runs that end before step 73 (runs17: 30 of 149, then 19
+of 208), in case the first-turn bonus loses fights.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| runs17's runs all lost to Roark's Bonsly, with a lone catch at about level 4 | The starter takes all the grind's experience and goes over the cap, and the policy never leads with a catch or switches it out | Checked that scripted switch training raises a catch from 4 to 13 in the grind. The user's call: extra entropy bonuses at lead choices and at a battle's first turn with a switch (runs18) |
+| The first scripted check left the starter in the PC | With a catch leading, the policy's next PC choice met a party order it never trained on | The script also takes every Pokémon at PC choices |

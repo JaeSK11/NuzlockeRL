@@ -8,8 +8,8 @@ import torch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from pool import Batch
-from ppo import (Agent, Collector, Config, ObsNorm, Rollout, Transition, _tally, episode_stats, evaluate, gae,
-                 latest_checkpoint, load_policy, ppo_update, reset_action, save_checkpoint, train, widen_checkpoint)
+from ppo import (Agent, Collector, Config, ObsNorm, Rollout, Transition, _tally, episode_stats, evaluate, extra_bonus,
+                 gae, latest_checkpoint, load_policy, ppo_update, reset_action, save_checkpoint, train, widen_checkpoint)
 
 
 class BanditEnv(gym.Env):
@@ -100,7 +100,7 @@ def test_the_ball_bonus_raises_the_balls_odds_only_where_it_can_be_thrown():
         if throw_adv is not None:                                   # four throws, with this advantage
             action[:4], advantage[:4] = 9, throw_adv
         data = {"obs": obs, "mask": mask, "action": action, "logp": logp.gather(1, action[:, None])[:, 0],
-                "value": zeros, "advantage": advantage, "return": zeros}
+                "value": zeros, "advantage": advantage, "return": zeros, "bonus": zeros}
         actor = [p.clone() for p in agent.actor.parameters()]
         cfg = Config(ent_coef=0.0, ball_ent_coef=0.5, ball_action=9)
         out = ppo_update(agent, torch.optim.Adam(agent.parameters(), lr=1e-2), data, cfg)
@@ -118,6 +118,56 @@ def test_the_ball_bonus_raises_the_balls_odds_only_where_it_can_be_thrown():
     out, actor, agent, _ = update(torch.zeros(256, dtype=torch.bool))
     assert out["ball_chances"] == 0 and out["ball_prob"] is None
     assert all(torch.equal(a, b) for a, b in zip(actor, agent.actor.parameters()))
+
+
+def test_the_extra_bonus_raises_entropy_only_where_it_is_kept():
+    """With no advantage and no plain entropy bonus, a decision's extra bonus (data["bonus"]) is
+    the actor's only gradient: it spreads a sure policy where it is kept, and nowhere else."""
+    obs, mask = torch.randn(256, 5), torch.ones(256, 4, dtype=torch.bool)
+    zeros, action = torch.zeros(256), torch.zeros(256, dtype=torch.long)
+    kept = torch.arange(256) < 128
+
+    def update(bonus):
+        torch.manual_seed(2)
+        agent = Agent(5, 4)
+        with torch.no_grad():
+            agent.actor[-1].bias[0] = 5.0                           # a policy that nearly always picks 0
+            logp = agent.log_probs(obs, mask)
+        actor = [p.clone() for p in agent.actor.parameters()]
+        data = {"obs": obs, "mask": mask, "action": action, "logp": logp[:, 0], "value": zeros,
+                "advantage": zeros, "return": zeros, "bonus": bonus}
+        ppo_update(agent, torch.optim.Adam(agent.parameters(), lr=1e-2), data, Config(ent_coef=0.0))
+        with torch.no_grad():
+            after = agent.log_probs(obs, mask)
+        entropy = lambda lp: -(lp.exp() * lp).sum(1)[kept].mean().item()
+        return entropy(logp), entropy(after), actor, agent
+
+    before, after, _, _ = update(torch.where(kept, 0.5, 0.0))
+    assert after > before
+    _, _, actor, agent = update(zeros)
+    assert all(torch.equal(a, b) for a, b in zip(actor, agent.actor.parameters()))
+
+
+def test_lead_choices_and_first_turns_with_a_switch_keep_their_extra_bonus():
+    """§75: the Collector keeps each decision's extra entropy bonus with it: lead_ent_coef at a
+    lead choice, switch_ent_coef at a battle's first decision where a switch is legal."""
+    cfg = Config(lead_ent_coef=0.25, switch_ent_coef=0.5, switch_actions=(1,))
+    can, cannot = np.array([True, True, False]), np.array([True, False, False])
+    first = {"decision": "battle", "turn": 0, "forced_switch": False}
+    assert extra_bonus({"decision": "lead"}, can, cfg) == 0.25
+    assert extra_bonus(first, can, cfg) == 0.5
+    assert extra_bonus(first, cannot, cfg) == 0.0                   # no switch to make
+    assert extra_bonus(first | {"turn": 1}, can, cfg) == 0.0       # past the first turn
+    assert extra_bonus(first | {"forced_switch": True}, can, cfg) == 0.0
+    assert extra_bonus({"decision": "pc"}, can, cfg) == 0.0
+    assert extra_bonus({"decision": "lead"}, can, None) == 0.0     # a Collector with no Config
+
+    collector, rollout = Collector(Agent(2, 3), ObsNorm(2), cfg=cfg), Rollout()
+    lead = batch([0, 1], [[1, 2], [3, 4]])
+    lead.infos = [{"action_mask": can, "decision": "lead"}, {"action_mask": can, "decision": "battle", "turn": 1}]
+    collector.act(lead, rollout, [])
+    collector.act(batch([0, 1], [[5, 6], [7, 8]]), rollout, [])
+    assert rollout.tensors(gamma=0.9, lam=0.95)["bonus"].tolist() == [0.25, 0.0]
 
 
 def test_gae_matches_a_hand_computed_example():
