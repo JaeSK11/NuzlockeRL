@@ -4626,11 +4626,18 @@ starts (the grind before Mason and Colin) through Roark, with checkpoint
   1 is a step. The badge needs more than one Pokémon at 14 to 16.
 - No run had a Rare Candy in the bag at the start or at the end, so the
   candies played no part.
-- In the 4 "over_cap" runs, the likely cause is the lead: the grind's
-  last heal trip leaves the catch leading, and the Center before Mason
-  is a mend, skipped when the party is unhurt. So the catch leads into
-  Mason with no switch. Not yet checked with a trace. Teacher runs will
-  have to lead the starter into trainers.
+- Traced replays of two runs:
+  - Roark: the Zigzagoon at 16 (38 HP) met Bonsly at 15 (44 HP). Its
+    first move took 3 of Bonsly's HP, and Bonsly's took 36 of its 38.
+    It fainted on the next turn. Bonsly is a Rock type, which resists
+    Normal moves, so the catch's type matters as much as its level:
+    the catches in these starts are a Zigzagoon (Normal) or a Burmy
+    (Bug, into Mothim, Bug and Flying), and neither hits Rock well.
+  - One of the "over_cap" runs: the Center before Mason was visited,
+    and the starter led. On Mason's second Pokémon, Phanpy, with the
+    starter at full HP, the policy switched to the Zigzagoon at 13 and
+    attacked with it until it fainted. The policy almost never switches
+    (§75), and it has never trained with a catch this high.
 - The first version of the script led every battle with the catch,
   trainers too, and switched to the starter on its first turn. All 11
   runs it finished ended before Roark: 6 at Colin. A traced replay
@@ -4658,5 +4665,6 @@ of 161). If pass mark 1 isn't met, teacher runs come next.
 | runs18's bonuses changed nothing: 5 lead changes in 4,551, catches still at about 4 | An entropy bonus barely moves a choice the policy makes 999 times in 1,000 | The user's plan: a reward at Roark's door (runs19), then teacher runs |
 | A team trained up for Roark earns nothing once he beats it | The team score is paid back by the run's end | `DOOR_REWARD`, 100 per Pokémon at the cap, paid as a capped boss's battle starts and kept (the user's call) |
 | The first check's runs all ended before Roark | Its script led every trainer fight with the catch, so the starter took a free hit at each switch, through Mason and Colin back to back | The script switch-trains in wild battles only, and leads with the starter into trainers |
-| In 4 of 14 fixed-check runs the catch died at Mason or Colin | Likely the grind's lead carrying past a skipped Center | To check with a trace, and to handle in teacher runs |
+| In 4 of 14 fixed-check runs the catch died at Mason or Colin | In the traced run, the policy itself switched the catch at 13 in against Phanpy, a party it never trained with | Recorded. runs19 and teacher runs train with levelled catches |
+| A lone catch at 16 lost to Bonsly in two turns, dealing 3 of 44 HP | Bonsly resists Normal moves, and the catches here are Normal or Bug | Recorded. The badge needs more than one Pokémon, and maybe other catches |
 | The heat stop ended the first suite and three check runs | A system service outside the project held one core busy for days | Restarted by the user; the suite then passed, 211 tests |

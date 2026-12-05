@@ -607,7 +607,8 @@ each run to the decisions. In order:
         level, as Roark's battle starts, and isn't paid back like the
         team score. From runs18's checkpoint 1680, without the extra
         bonuses. Scripted switch training in both grinds brings a catch
-        to 16, but a lone catch at 16 lost to Roark 5 of 5. Pass marks at
+        to 16, but a lone catch at 16 lost to Roark 5 of 5: Bonsly, a
+        Rock type, beat a Zigzagoon at 16 in two turns. Pass marks at
         update 1730: a catch at 14 to 16 at Roark in most runs, then more
         than one Pokémon there.
       - **Next: teacher runs** (the user's plan, after runs19's read). In
