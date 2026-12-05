@@ -205,6 +205,13 @@ def test_the_cap_end_and_the_team_score():
     assert RE.team_score(team, None) == 0
 
 
+def test_the_door_reward_pays_by_level_for_each_pokemon_at_or_under_the_cap():
+    """§76: DOOR_REWARD x level / cap for each, so a Pokémon at the cap pays it all."""
+    import run_env as RE
+    assert RE.door_reward([16, 8], 16) == pytest.approx(RE.DOOR_REWARD * 1.5)
+    assert RE.door_reward([17], 16) == 0 and RE.door_reward([16], None) == 0
+
+
 def test_the_pc_rules():
     """pc_options: (may take along, may leave in the PC) for the k-th living Pokémon."""
     import run_env as RE
@@ -503,6 +510,45 @@ def test_roarks_battle_logs_its_party():
     assert all(level >= m.level for (_, level, _), m in zip(logged, party))
     balls = sum(n for _, n in gen4.read_bag(env.nds)["balls"])
     assert (info["end_battle"], info["caught"], info["balls_left"]) == ("Roark", 1, balls)   # for the end logs
+
+
+@pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")
+def test_roarks_battle_pays_the_door_reward_with_the_decision_before_it(tmp_path, monkeypatch):
+    """§76, the user's call: as Roark's battle starts, DOOR_REWARD for the party he took, paid
+    with the decision that led there (here the last Center's bag choice) and never taken back.
+    A run that starts at his battle, as a restart there does, gets none."""
+    import pynds
+    import romdata as R
+    import route
+    import run_env as RE
+    import scenario
+    monkeypatch.setattr(RE, "DOOR_REWARD", 1e6)                        # far above any other reward
+    nds = pynds.PyNDS(ROM)
+    nds.load_state_from_file(BEFORE_ROARK)
+    nds.tick(2)
+    party = scenario.read_party_data(nds)
+    party[0]["level"], party[0]["exp"] = 17, R.exp_for_level(party[0]["species"], 17)
+    scenario.write_party(nds, party)
+    path = str(tmp_path / "over_cap.state")
+    nds.save_state_to_file(path)
+    env = RE.RunEnv(start_state=path, route_actions=[route.ROUTE[-3]] + route.ROUTE[-2:])
+    _, info = env.reset(seed=0)
+    rewards = []
+    while info["decision"] != "battle":                                 # the PC, the lead and the bag
+        _, reward, _, _, info = env.step(first_move(info))
+        rewards.append(reward)
+    assert env.trainer == route.ROARK
+    levels = [m.level for m in gen4.read_party(env.nds)]
+    assert len(levels) == 5 and max(levels) <= 16                       # the one over his cap is in the PC
+    assert rewards[-1] == pytest.approx(RE.door_reward(levels, 16), rel=1e-4)
+    assert all(abs(r) < 1e4 for r in rewards[:-1])
+    _, reward, _, _, info = env.step(first_move(info))
+    assert abs(reward) < 1e4                                            # paid once
+    env = RE.RunEnv(start_state=BEFORE_ROARK, route_actions=route.ROUTE[-2:])
+    _, info = env.reset(seed=0)
+    assert info["decision"] == "battle" and env.trainer == route.ROARK
+    _, reward, _, _, info = env.step(first_move(info))
+    assert abs(reward) < 1e4
 
 
 @pytest.mark.skipif(not (os.path.exists(ROM) and os.path.exists(BEFORE_ROARK)), reason="needs milestone 15 (scripts/make_milestones.py)")

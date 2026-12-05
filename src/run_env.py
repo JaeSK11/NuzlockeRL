@@ -31,6 +31,10 @@ START_STATE = os.path.join(ROOT, "states/milestones/01_starter_choice.state")
 STARTERS = (387, 390, 393)          # the briefcase's balls, left to right: Turtwig, Chimchar, Piplup
 BOSSES = {route.ROARK: "Roark"}     # trainer id -> the capped boss it is (nuzlocke.Rules.level_caps)
 BOSS_REWARD = 20.0
+# Paid as a capped boss's battle starts: DOOR_REWARD times level / cap for each party Pokémon,
+# all at or under the cap since the boss took the party (PROGRESS §76, the user's call). Unlike
+# the team score it isn't paid back, so a team trained up for the boss counts even if he wins.
+DOOR_REWARD = 100.0
 # A run whose route ends without the badge is paid as a loss: Roark turned the party down, so it
 # never got to fight him. Without it, a lone starter far over his cap ends its run at no cost.
 NO_BADGE_REWARD = BE.REWARDS[BE.Event.LOST]
@@ -84,6 +88,11 @@ def team_score(team: list[tuple[int, bool]], cap: int | None) -> float:
     return sum(TEAM_SCORE * level / cap + CATCH_REWARD * caught for level, caught in team if level <= cap) if cap else 0.0
 
 
+def door_reward(levels: list[int], cap: int | None) -> float:
+    """DOOR_REWARD's pay for a party of these levels at a boss with this cap."""
+    return sum(DOOR_REWARD * level / cap for level in levels if level <= cap) if cap else 0.0
+
+
 def starter_snapshot() -> BE.Snapshot:
     """The three starters as a party, each as a run would get it (level 5, its level-up moves),
     with no enemy: the observation of the starter choice. Action k picks starter k."""
@@ -104,9 +113,10 @@ class RunEnv(gym.Env):
     couldn't play ("stuck") or a script that couldn't go on ("route_error").
 
     Rewards: the battle env's in every battle, plus BOSS_REWARD for each capped boss beaten,
-    NO_BADGE_REWARD when the run ends without the badge at "no_badge" or "over_cap", and the team
-    score (TEAM_SCORE), whose discount is gamma, the learner's. A catch is paid through the team
-    score.
+    DOOR_REWARD as each capped boss's battle starts, with the decision that led to it (none for
+    one reached in reset, such as a restart's), NO_BADGE_REWARD when the run ends without the
+    badge at "no_badge" or "over_cap", and the team score (TEAM_SCORE), whose discount is gamma,
+    the learner's. A catch is paid through the team score.
 
     Restart states, for training only (NEXT_PHASE step 3.10): with restart_dir set, every battle
     a run reaches leaves a state saved as it starts, with the run's bookkeeping beside it. A reset
@@ -143,6 +153,7 @@ class RunEnv(gym.Env):
         self.decisions, self.ret, self.battles, self.end = 0, 0.0, [], None
         self.kind, self.restart, self.starter = None, None, None
         self.phi = 0.0                                  # the team score's phi, as of the last event (_advance)
+        self.door = 0.0                                 # DOOR_REWARD earned since the last decision, not yet paid
         self.team = []                                  # living Pokémon at or under the cap at each event, for the logs
         self.last_battle = None                         # the trainer, or "wild" and the area, of the last battle, for the logs
         self.start = "fresh"                            # how the run started, for the logs (see _load_restart)
@@ -152,6 +163,7 @@ class RunEnv(gym.Env):
             self.nds.tick(2)
         self.script = self.runner.play(resume)
         obs, info = self._advance(None)
+        self.door = 0.0                                 # no decision led to a boss battle reached here
         info["restart"] = self.restart
         self._show_run(obs, info)
         return obs, info
@@ -278,6 +290,8 @@ class RunEnv(gym.Env):
             self.kind = "battle"
             self.trainer = self.nds.memory.read_u16(False, gen4.resolve(self.nds)["enemyTrainerID"])
             catch = self._encounter() if not self.trainer else False
+            if self.trainer in BOSSES:
+                self.door += door_reward([m.level for m in gen4.read_party(self.nds) if m.hp > 0], self.run.level_cap())
             if save:        # the encounter only reads the game, so the state is still the battle's start
                 a = gen4.resolve(self.nds)
                 self._save_restart(meta, catch and bool(gen4.read_bag(self.nds, a)["balls"]))
@@ -421,6 +435,7 @@ class RunEnv(gym.Env):
                             battle_outcome=outcome, catch_chance=chance)
             else:
                 info["decision"] = "battle"
+        reward, self.door = reward + self.door, 0.0
         if self.end in ("no_badge", "over_cap"):
             reward += NO_BADGE_REWARD
         if not self.end and self.decisions >= self.max_decisions:

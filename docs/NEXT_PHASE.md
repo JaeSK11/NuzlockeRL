@@ -596,13 +596,25 @@ each run to the decisions. In order:
         73 now, and most reach Roark, but each loses there with a lone
         catch at about level 4 (§75): the starter takes the grind's
         experience, and the policy never leads with a catch or switches.
-      - **runs18: exploring switch training** (§75, running; the user's
-        call). Scripted, a catch that leads and switches to the starter
-        goes from 4 to 13 in the grind. runs18 adds extra entropy bonuses
-        at lead choices and at a battle's first turn with a switch, from
-        runs17's checkpoint 1630. Pass marks after 50 updates: more lead
-        changes and switches, higher catches, and a Roark fight at 14 to
-        16 by a catch or more than one Pokémon.
+      - **runs18: exploring switch training** (§75, the user's call).
+        Scripted, a catch that leads and switches to the starter goes
+        from 4 to 13 in the grind. runs18 added extra entropy bonuses at
+        lead choices and at a battle's first turn with a switch, from
+        runs17's checkpoint 1630. They changed nothing in 50 updates
+        (§76): 5 lead changes in 4,551, catches still at about 4.
+      - **runs19: a reward at Roark's door** (§76, running; the user's
+        plan). `DOOR_REWARD` pays 100 per party Pokémon at the cap, by
+        level, as Roark's battle starts, and isn't paid back like the
+        team score. From runs18's checkpoint 1680, without the extra
+        bonuses. Scripted switch training in both grinds brings a catch
+        to 16, but a lone catch at 16 lost to Roark 5 of 5. Pass marks at
+        update 1730: a catch at 14 to 16 at Roark in most runs, then more
+        than one Pokémon there.
+      - **Next: teacher runs** (the user's plan, after runs19's read). In
+        about a quarter of runs, the §75/§76 script picks the lead and
+        the first-turn switch in the grinds, and leads the starter into
+        trainers. A third change, to stop leading with a Pokémon once it
+        reaches the cap, only after reading these two.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes

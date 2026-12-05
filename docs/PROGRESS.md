@@ -4544,3 +4544,119 @@ of 208), in case the first-turn bonus loses fights.
 |---|---|---|
 | runs17's runs all lost to Roark's Bonsly, with a lone catch at about level 4 | The starter takes all the grind's experience and goes over the cap, and the policy never leads with a catch or switches it out | Checked that scripted switch training raises a catch from 4 to 13 in the grind. The user's call: extra entropy bonuses at lead choices and at a battle's first turn with a switch (runs18) |
 | The first scripted check left the starter in the PC | With a catch leading, the policy's next PC choice met a party order it never trained on | The script also takes every Pokémon at PC choices |
+
+## 76. runs18's bonus changes nothing, and a reward at Roark's door (2026-12-05)
+
+Goal: read runs18 against §75's pass marks, and act on it.
+
+**runs18's read,** updates 1631 to 1680, against runs17's first 50:
+
+| | runs17, 1501 to 1550 | runs18, 1631 to 1680 |
+|---|---|---|
+| Lead changes | 6 of 4,823 | 5 of 4,551 |
+| Switches, not forced | 9 | 10 |
+| Each update's highest caught level, median | 5 | 4 (at most 8) |
+| Runs ending at Roark | 115 of 149 | 123 of 161 |
+| Runs ending before step 73 | 30 of 149 | 38 of 161 |
+
+None of the three pass marks is met. Every Roark fight was lost to
+Bonsly by a lone catch: a Zigzagoon 116 times, a Burmy 7. Rare Candies
+went to a catch at 7 of 917 candy choices.
+
+Why the bonus did nothing: an entropy bonus pushes hardest at a choice
+near even odds. At a choice kept 999 times in 1,000, like the lead, its
+push is tiny, so 0.1 moved nothing in 50 updates.
+
+**The user's plan.** The user stopped runs18 at checkpoint 1680 and set
+two changes, one run apart:
+1. A reward at Roark's door that isn't paid back. The team score pays
+   levels as they come and takes them back when the team is lost, so a
+   team trained up for Roark that loses to him earns nothing by the
+   run's end. The new reward pays as his battle starts, for each living
+   Pokémon at or under the cap, by its level, and stays paid. The user
+   chose 100 per Pokémon at the cap.
+2. Teacher runs, after the reward's read: in a share of runs, about a
+   quarter, the §75 script picks the lead and the first-turn switch in
+   the grinds, so the policy sees switch training pay.
+
+The pass marks are the user's: a catch at 14 to 16 at Roark in most
+runs, then more than one Pokémon there. A third change, to stop leading
+with a Pokémon once it reaches the cap, comes up only after reading the
+first two.
+
+§64 turned down a one-off reward by team size, since it stays paid when
+the team dies after it. This one is meant to stay paid. It is paid only
+at the boss, by level, not count, and the boss takes only a party at or
+under the cap.
+
+**The change.**
+- `run_env.DOOR_REWARD` is 100, and `door_reward(levels, cap)` pays
+  `DOOR_REWARD * level / cap` for each level at or under the cap.
+- As a capped boss's battle starts, the env adds `door_reward` for the
+  living party. It is paid with the reward of the decision that led into
+  the battle. A run that starts at the boss's battle in reset, as a
+  restart can, gets none, since no decision led there.
+- For scale: a lone catch at 4 earns 25, one at 16 earns 100, and three
+  at 16 earn 300. Beating Roark pays `BOSS_REWARD` 20, and a lost battle
+  costs 10. runs18's last updates returned about 450 to 1,000 per run.
+- Tests: `door_reward` pays by level for each Pokémon at or under the
+  cap and none over it. Roark's battle pays it with the decision before
+  it and not with the next, and a run that starts at his battle gets
+  none.
+
+**Check: a levelled catch through Roark.** The user's cheap check, to
+set a fair pass mark. A scratchpad script played 14 of runs17's step-54
+starts (the grind before Mason and Colin) through Roark, with checkpoint
+1680:
+- In the two grinds (steps 54 and 73, and the Center before 73), the
+  lowest-level catch leads, and in a wild battle a catch that is out
+  switches to the starter. Into trainers, the starter leads.
+- Each Rare Candy goes to the lowest-level catch, and every Pokémon is
+  taken at PC choices. The policy makes every other choice.
+
+| Where the run ended | Runs | Party |
+|---|---|---|
+| Roark, lost | 5 | a lone catch at 16 in all 5: Zigzagoon 3, Mothim 2 |
+| Darius | 3 | starter and catch both lost |
+| Jonathon | 2 | starter and catch both lost |
+| After Mason or Colin, "over_cap" | 4 | the catch died, leaving only the starter, over the cap |
+
+- So switch training brings a catch to the cap in every run that gets
+  there, and a lone catch at 16 still loses to Roark, 5 of 5. Pass mark
+  1 is a step. The badge needs more than one Pokémon at 14 to 16.
+- No run had a Rare Candy in the bag at the start or at the end, so the
+  candies played no part.
+- In the 4 "over_cap" runs, the likely cause is the lead: the grind's
+  last heal trip leaves the catch leading, and the Center before Mason
+  is a mend, skipped when the party is unhurt. So the catch leads into
+  Mason with no switch. Not yet checked with a trace. Teacher runs will
+  have to lead the starter into trainers.
+- The first version of the script led every battle with the catch,
+  trainers too, and switched to the starter on its first turn. All 11
+  runs it finished ended before Roark: 6 at Colin. A traced replay
+  showed why. Mason and Colin come back to back with no Center between,
+  and each switch gave a foe a free hit on the starter. It went into
+  Colin at 22 of 80 HP, took another, and fell trading with his
+  Dunsparce. The lone catch then lost.
+
+**runs19.** From runs18's checkpoint 1680 and its restart states, with
+runs17's settings (`--ent-coef 0.03 --ball-ent-coef 0.1
+--catch-restart-share 0.5`), no lead or switch bonus, and the door
+reward.
+
+**Pass marks for runs19,** the user's, read at update 1730:
+1. A catch at 14 to 16 at Roark in most runs (`boss_parties` in
+   metrics.jsonl).
+2. Then more than one Pokémon there.
+
+Also to watch: lead changes and switches, each update's highest caught
+level (runs18: median 4), and runs that end before step 73 (runs18: 38
+of 161). If pass mark 1 isn't met, teacher runs come next.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| runs18's bonuses changed nothing: 5 lead changes in 4,551, catches still at about 4 | An entropy bonus barely moves a choice the policy makes 999 times in 1,000 | The user's plan: a reward at Roark's door (runs19), then teacher runs |
+| A team trained up for Roark earns nothing once he beats it | The team score is paid back by the run's end | `DOOR_REWARD`, 100 per Pokémon at the cap, paid as a capped boss's battle starts and kept (the user's call) |
+| The first check's runs all ended before Roark | Its script led every trainer fight with the catch, so the starter took a free hit at each switch, through Mason and Colin back to back | The script switch-trains in wild battles only, and leads with the starter into trainers |
+| In 4 of 14 fixed-check runs the catch died at Mason or Colin | Likely the grind's lead carrying past a skipped Center | To check with a trace, and to handle in teacher runs |
+| The heat stop ended the first suite and three check runs | A system service outside the project held one core busy for days | Restarted by the user; the suite then passed, 211 tests |
