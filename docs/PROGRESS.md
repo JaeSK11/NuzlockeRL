@@ -4668,3 +4668,334 @@ of 161). If pass mark 1 isn't met, teacher runs come next.
 | In 4 of 14 fixed-check runs the catch died at Mason or Colin | In the traced run, the policy itself switched the catch at 13 in against Phanpy, a party it never trained with | Recorded. runs19 and teacher runs train with levelled catches |
 | A lone catch at 16 lost to Bonsly in two turns, dealing 3 of 44 HP | Bonsly resists Normal moves, and the catches here are Normal or Bug | Recorded. The badge needs more than one Pokémon, and maybe other catches |
 | The heat stop ended the first suite and three check runs | A system service outside the project held one core busy for days | Restarted by the user; the suite then passed, 211 tests |
+
+## 77. A scripted manager, tested with no training (2026-12-05)
+
+Goal: the reviewer's plan (`docs/REVIEW_PLAN.md`), which the user passed
+on. Stop testing ideas with new rewards and 50-update training runs.
+First find out whether a managed team can win at all. A script makes the
+management choices, the policy plays every battle, and nothing trains.
+
+**runs19's read.** Stopped at update 1723 for the plan, before its read
+at 1730. Over 43 updates and 131 runs, the door reward changed nothing:
+- The lead was changed 2 times in 4,312 lead choices.
+- 17 of 788 Rare Candies went to a catch.
+- Each update's highest caught level had a median of 4.
+- Roark's party in all 106 logged fights was a lone catch at 4 to 6 (a
+  Zigzagoon at 4 in 96).
+
+**Step 0: checks, read-only.**
+- The encounter tables, named from the map headers
+  (`platinum_locations.location_name`):
+
+  | Table | Area | On the route |
+  |---|---|---|
+  | 140 | Route 201 | yes |
+  | 141 | Route 202 | yes |
+  | 142 | Route 203 | yes |
+  | 143, 144 | Route 204 | no |
+  | 53 | Ravaged Path | no |
+  | 54 | Oreburgh Gate | yes |
+  | 5, 6 | Oreburgh Mine | yes |
+
+  The plan had guessed that 53 was Oreburgh Gate. It is the Ravaged Path,
+  off the route.
+- Rock counters. A scratchpad script scored each species in those tables
+  at level 16 by the one-on-ones it would win against Roark's six. It
+  used each species evolved by level, with its level-up moves, IVs of 15,
+  and the Gen 4 damage formula at the mean roll.
+  - Best on the route: Machop (the Gate) and Bibarel (from Bidoof, Route
+    201) win 5 of 6. Furret (from Sentret, Route 202), Dunsparce and
+    Geodude (the Gate), and Aron and Onix (the mine) win 4.
+  - Zigzagoon and Burmy, the policy's usual catches, win 1.
+  - Off the route, Route 204's Grass types win 4 or 5.
+- The heal trip. In the grinds it comes after any battle that leaves
+  damage (`needs_heal(hp_share=1.0)`), not at half HP. Walks heal under
+  half HP.
+- Selfdestruct. The observation shows a foe's types, level, HP and
+  status, but not its moves. So the agent can't see that a Geodude knows
+  Selfdestruct.
+- The profile. One env played fresh runs for 25 minutes under cProfile,
+  at 0.16 decisions a second.
+  - The route script between decisions took about 60% of the time: text
+    boxes, walking in the grinds, other walks, heal trips and exits.
+  - Battle intros took 14%, and battle turns 26%.
+  - The policy's forward pass took almost none.
+  - So restart states near decisions are the lever, not the network.
+- The game's random numbers barely change with the seed. Under the
+  manager, every seed meets and catches the same Zigzagoon on Route 201
+  and the same Shinx on Route 202.
+
+**The manager.** A scratchpad script (`eval_switch.py`, manager mode)
+plays fresh runs to Roark with seeds 0 to 13 and checkpoint 1720. The
+policy makes every choice the manager doesn't. Each version fixed what
+the last one's traces showed:
+1. v1 ran without the manager by mistake: its mode check left "manager"
+   out.
+2. v2 took every Pokémon and never gave a candy to the starter, as the
+   plan says. The starter stayed at 6. It was stopped once 6 of 14
+   starters had died by the first grind (step 10).
+3. v3 kept a team of 3: the starter and the two catches with the best
+   counter scores. Candies went to the starter until 14, then to the
+   lowest catch. This differs from the plan's "never the starter".
+   - No run reached Roark. 5 ended at steps 10 to 11, 6 at steps 13 to
+     26, 2 at steps 44 to 54, and the furthest at Jonathon (step 65).
+   - Route 202's grind is followed by Tristan with no Pokémon Center
+     between. So the catch that led the grind's last battle led into him
+     alone and died, and often the next one too.
+4. v4: in a trainer fight, a catch that is out on the first turn
+   switches to the starter. Wild battles were traced turn by turn. Still
+   no run reached Roark:
+
+   | Where v4's runs ended | Runs |
+   |---|---|
+   | Steps 10 to 11: the first grind and Tristan | 4 |
+   | Step 13: Natalie | 6 |
+   | Step 39: over the cap, after Cedric | 1 |
+   | Step 44: a wild Chingling | 1 |
+   | Step 58: Colin | 2 |
+
+v4's traces:
+- In the 4 runs whose starter died in the first grind, the Chimchar at
+  14 used Helping Hand turn after turn against a wild Pokémon at 5,
+  until it fainted. Helping Hand does nothing in a single battle. The
+  observation shows each move's power, but the policy never trained with
+  an unevolved starter at 14, as its own runs give the starter every
+  candy.
+- In one of those runs, the battle was on the walk to the Pokémon
+  Center, and the manager switched the starter in at 8 HP.
+- At Natalie, her Sunkern (Toxic, Leech Seed, Protect, Mega Drain)
+  outlasted a Chimchar at 14 or a Monferno at 15. It used Karate Chop
+  and Helping Hand, and never Ember.
+- At step 44, the manager threw a ball each turn while a wild Chingling
+  knocked out the hurt Monferno, then the Shinx.
+- At Colin, right after Mason, his Rhyhorn or Machop beat a Monferno at
+  25 and both catches.
+
+**The policy alone, paired.** Seeds 0 and 1, with no manager. Both runs
+reached Roark. The policy gave every candy to the starter (Monferno 17
+to 19 by step 10) and won every trainer fight with it. Both met Roark
+with their only catch, an untrained Zigzagoon at 4, which lost to
+Bonsly.
+
+5. v5 gave every candy to the starter, as the policy does alone. This
+   differs from the plan's "never the starter". In wild battles, it
+   threw a ball or switch-trained only while the Pokémon out had half
+   its HP or more, and ran otherwise. A catch switched only to a starter
+   with half its HP or more. The party was the starter and 3 catches, so
+   3 catches would be left once the starter was benched for Roark.
+
+   | Where v5's runs ended | Runs |
+   |---|---|
+   | Step 11: Tristan, over the cap | 1 |
+   | Steps 35 to 51: Mickey, Cedric, Michael, Sebastian, Curtis, Diana | 6 |
+   | Step 58: Colin | 2 |
+   | Steps 65 to 72: Jonathon, Darius | 4 |
+   | Roark, lost | 1 |
+
+   - The one run at Roark had a lone Luxio at 16. It took Bonsly from 44
+     HP to 20 and fainted on the third turn. None of Roark's six was
+     knocked out.
+   - The starter was about 2 levels behind the policy-alone runs: 19 at
+     step 26 (20 to 21 alone), and 28 at step 73 (31 alone). The catches
+     share the grinds' experience.
+   - The catches were at 7 to 9 through Route 203 and the Gate: the first
+     grind, to 11, used up its 60 battles first.
+   - The starter's moves in trainer fights shifted. Alone, the policy
+     used move slots 0, 2 and 3 at 28%, 27% and 41%. With the manager's
+     party, it used them at 10%, 53% and 34%.
+   - At Mason and Colin, a catch led in 3 of the 4 traced runs. The
+     manager's last lead in a grind comes from the grind's final heal
+     trip, which is still on the grind's step, so it chose a catch to
+     lead into the next trainer. The first-turn switch to the starter
+     then gave Mason and Colin a free hit each. The same bug put the
+     catch in front of Tristan in v3.
+6. v6: on a grind's step, a catch leads only while the grind goes on,
+   that is, while the team is under the grind's level and fewer than 60
+   wild battles have been fought there. (Its first try counted no wild
+   battles, as a wild battle's trainer id is 0, not None. It ran the same
+   as v5 and was rerun.)
+
+   | Where v6's runs ended | Runs |
+   |---|---|
+   | Steps 28 to 51: Ronald, Michael, Kaitlin, Madeline and Curtis, Diana | 5 |
+   | Step 58: Colin | 1 |
+   | Steps 65 to 67: the starter lost at Jonathon | 7 |
+   | Roark, lost | 1 |
+
+   - The starter led into Mason and Colin now, and only one run ended
+     there.
+   - The run at Roark had a Spinarak at 15 and a Sandshrew at 14. Bonsly
+     used Selfdestruct on its first turn, which fainted it and the
+     Spinarak. The Sandshrew took Cranidos from 52 HP to 30 and fainted.
+     So 1 of Roark's six was knocked out, by its own move.
+   - At Jonathon, the starter was a Monferno at 26 with 75 HP. It beat
+     most of his six and fell to the last, after 9 turns. In the
+     policy-alone runs it was at 30 with 85 HP, and beat all six in 5
+     turns with 45 HP left.
+   - Why: switch training splits each wild battle's experience between
+     the catch and the starter. In the mine grind (step 54), the starter
+     went from 25 to 26. Alone, it goes from 25 to 30, since the
+     untrained Zigzagoon in its party never fights.
+
+7. v7 left the mine grind (step 54) to the starter, as in its own runs.
+   The catches trained only in the grinds at steps 10 and 73.
+
+   | Where v7's runs ended | Runs |
+   |---|---|
+   | Steps 28 to 51, as in v6 | 5 |
+   | Step 65: Jonathon | 5 |
+   | Step 67: Darius | 2 |
+   | Roark, lost | 2 |
+
+   - The starter met Jonathon at 27 or 28: better than v6's 26, but not
+     30 as alone. The first grind's shared experience still cost it
+     about 2 levels.
+   - The two runs at Roark had catches at 12: a Zigzagoon and a Phanpy,
+     and a Sandshrew and a Spinarak. The last grind, to 16, took them
+     from 8 to 10 up to 12 in its 60 battles. Neither knocked out any of
+     Roark's six.
+   - In the 4 "over_cap" runs, the catches died while the starter lived.
+     In the traced ones (Michael, Ronald), the policy switched a starter
+     at full HP out for a catch at 8 or 9, which died. §76 saw the same
+     at Mason. Its own runs carry only a catch at 4, which it doesn't
+     send in.
+8. v8 left both early grinds (steps 10 and 54) to the starter, so the
+   catches trained only in the grind after the gym (step 73). In trainer
+   fights, a switch to a catch was taken out of the policy's choices, and
+   it picked again from the rest.
+
+   | Where v8's runs ended | Runs |
+   |---|---|
+   | Steps 44 to 54: the starter lost at Curtis or Diana | 3 |
+   | Step 65: Jonathon | 6 |
+   | Step 67: Darius | 2 |
+   | Roark, lost | 3 |
+
+   - No run ended "over_cap": with no switch to a catch, the starter
+     fought each trainer to the end.
+   - The starter still met Jonathon at 27 or 28 (29 or 30 alone) and
+     lost to his Machop or Anorith.
+   - Why: before Jonathon, the manager won about 80 wild battles and ran
+     from about 50. The policy alone won about 116 and ran from about 19.
+     The manager ran whenever the Pokémon out was under half HP, the
+     starter too, and a grind counts a battle it ran from among its 60.
+   - The three runs at Roark had catches at 10 to 12: a Shinx, a Magby
+     and a Spinarak; a lone Zigzagoon; and a Phanpy, a Shinx and a Magby.
+     Bonsly beat each team by itself. It ended with 41 and 23 of its 44
+     HP in two of them, and none of Roark's six was knocked out.
+   - In the grind after the gym, each catch switched to the starter, so
+     each battle's experience was split with a starter over the cap,
+     which the last Center leaves in the PC.
+   - The grind after the gym had enough experience for a team. Its wild
+     Pokémon are all at 10, and a win gives 146 on average (base yield
+     times level over 7, weighted by the slot odds). So its 60 battles
+     hold about 8,800 if all are won. From 10 to 16, a medium-slow catch
+     (Shinx, Geodude, Machop) needs 1,975 and a medium-fast one (Magby,
+     Phanpy, Zigzagoon) 3,096.
+9. v9 tried to stop the waste. The starter fought on when hurt, as it does
+   alone, and threw a ball only while healthy. A catch fought alone until
+   under half HP, then switched to a healthy starter, or ran. Seeds 0 to
+   6 ran twice: with 3 catches, and with 5, the plan's next step.
+
+   | Where v9's runs ended | 3 catches | 5 catches |
+   |---|---|---|
+   | Step 3: a wild Zigzagoon at 4 beat the hurt Chimchar | 1 | 1 |
+   | Step 44: Curtis | 1 | 1 |
+   | Steps 65 to 73: Jonathon, Darius, the grind after the gym | 2 | 4 |
+   | Roark, lost | 3 | 1 |
+
+   - It still ran from about 55 wild battles before Jonathon. v8's turn
+     traces showed why: the policy itself ran on the first turn, with a
+     starter at full HP, from 13 to 27 of each 60-battle grind at steps
+     10 and 54. v9 changed only the manager's own runs.
+   - Fighting alone, 7 catches died in the grind after the gym, to its
+     wild Pokémon at 10. The runs at Roark had a lone Phanpy at 10, a lone
+     Sandshrew at 10, and a Bidoof at 8 with a Geodude at 10. None of
+     Roark's six was knocked out; Bonsly ended with 32 to 44 of its 44 HP.
+   - Five catches changed little: by the grind after the gym, most runs
+     had 3 or fewer alive. The runs that differed ended sooner.
+10. v10 went back to v8's rules, and in a grind it took the run away from
+    a healthy Pokémon so the policy picked again. It did so 16 to 89
+    times a run. 3 catches, seeds 0 to 13.
+
+    | Where v10's runs ended | Runs |
+    |---|---|
+    | Steps 31 to 46: the starter lost at Mickey, Curtis or Diana | 5 |
+    | Step 67: Darius | 3 |
+    | Roark, lost | 6 |
+
+    - Before Jonathon, it won about 122 wild battles and ran from about
+      9. The starter met Jonathon at 29 or 30, as alone, and all 8 runs
+      that met him won.
+    - The 5 early losses met each trainer with the same starter as
+      alone (a Monferno at 21 at Mickey), but the policy chose other
+      moves. Alone, it knocked out Mickey's Smoochum in one hit. With
+      the manager's party, it chose another move, and the Smoochum beat
+      the Monferno. v5 saw the same shift in its move use.
+    - The six teams at Roark: Magby, Zigzagoon and Psyduck at 12;
+      Geodude, Shinx and Aipom at 14; Sandshrew, Chingling and Mime Jr.
+      at 12 to 13; Luxio and Magby at 15 and 14; Shinx, Mime Jr. and
+      Geodude at 13 to 14; and a lone Luxio at 16.
+    - At most 1 of Roark's six was knocked out in each fight. Bonsly
+      left the field in 3 of them, but once at 33 of its 44 HP, so Roark
+      switched it out. Bonsly beat the other three teams alone. The
+      Luxio at 16 took it to 20 HP and fainted on the second turn.
+    - 2 of 14 runs met Roark with two or more Pokémon at 14 to 16.
+
+**The policy alone, on all 14 seeds.** 12 reached Roark, each with a
+lone catch at 4 to 6 (a Zigzagoon in 11), and lost to Bonsly. One ended
+at Natalie with the Chimchar at 14, and one in the mine grind.
+
+**Against the pass marks.** Neither was met. The best was 2 of 14 runs
+at Roark's door with two or more Pokémon at 14 to 16, and no win. No
+fight came close: at most 1 of Roark's six was knocked out, and in v6 by
+Bonsly's own Selfdestruct. Five catches did no better than three. By the
+plan's reading, the route is the limit, which is step 5, the user's
+call.
+
+**Why.**
+- The gym's trainers need the starter at 29 or 30. At 26 to 28 it lost
+  to Jonathon (v6 to v9), and at 29 or 30 it beat him 8 times in 8
+  (v10). That takes all the experience of the first two grinds.
+- Only the grind after the gym is left for the catches. With switch
+  training, its 60 battles brought them to 12 to 14, since half of each
+  battle's experience went to the starter. Fighting alone, catches under
+  10 died to its wild Pokémon at 10 (v9).
+- Even at 14 to 16, the route's catches lose to Roark: a Luxio at 16 in
+  v10, and a Zigzagoon at 16 in §76.
+- The policy plays every battle with parties it never trained with. Its
+  move use shifts (v5), it runs from grind battles (v8), and it lost the
+  starter to mid-route trainers in 5 of 14 runs (v10), where alone it
+  lost none. So these results are a floor for a policy trained with such
+  teams. Teacher runs (step 2) would train it there, but the plan holds
+  step 2 until step 1 comes close.
+
+**How the manager differs from the plan.**
+- Candies go to the starter, as the policy gives them alone. The plan
+  says never to the starter, but with none, 6 of 14 starters died by the
+  first grind (v2).
+- The team size counts catches: the starter and 3, so 3 are left once
+  the last Center benches the starter.
+- In wild battles, the ball and switch training come only while the
+  Pokémon out has half its HP or more (v5).
+- The catches train only in the grind after the gym. The first two
+  grinds are the starter's (v7, v8).
+- In trainer fights, the policy can't switch to a catch (v8).
+- In a grind, a healthy Pokémon can't run (v10).
+- Variant B (throw only at counters) wasn't run.
+
+| Issue | Cause | Resolution |
+|---|---|---|
+| v1 ran with no manager | Its mode check left "manager" out | Added it |
+| 6 of 14 starters died by the first grind (v2) | No candies went to the starter, which stayed at 6 | Candies to the starter (v3 to 14, v5 all) |
+| A Chimchar at 14 used Helping Hand until it fainted (v4) | The policy never trained with an unevolved starter at 14 | All candies to the starter (v5) |
+| The manager sent a starter at 8 HP in, and threw balls while a Chingling knocked out the party (v4) | v4's wild battle rules had no HP check | The half-HP rules (v5) |
+| A catch led into Tristan, Mason and Colin (v3, v5) | The grind's last heal trip is on the grind's step, so its lead choice picked a catch | A catch leads only while the grind goes on (v6) |
+| v6's first try ran the same as v5 | A wild battle's trainer id is 0, not None, so no grind battle was counted | Tested for a false id, and reran |
+| The starter lost to Jonathon at 26 (v6) | Switch training split the mine grind's experience | The mine grind to the starter (v7) |
+| Catches died after the policy switched them in for a starter at full HP (v7) | The policy's own switch, with a party it never trained with | No switch to a catch in trainer fights (v8) |
+| The starter still met Jonathon at 27 or 28 (v7 to v9) | The policy ran on the first turn from up to 27 of each grind's 60 battles, and a run counts among them | No run from a grind with a healthy Pokémon (v10) |
+| 7 catches died in the grind after the gym (v9) | Wild Pokémon at 10 take a catch under 10 from over half HP to 0 in one hit | Back to switch training (v10) |
+| The starter lost to mid-route trainers in 5 of 14 runs (v10) | The policy chose other moves with the manager's party | Open: teacher runs would train on such parties |
+| No team knocked out more than 1 of Roark's six | The gym takes the first two grinds' experience, and the last grind's 60 battles bring catches to 12 to 14 | Open: step 5, the user's call |

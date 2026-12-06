@@ -602,8 +602,8 @@ each run to the decisions. In order:
         lead choices and at a battle's first turn with a switch, from
         runs17's checkpoint 1630. They changed nothing in 50 updates
         (§76): 5 lead changes in 4,551, catches still at about 4.
-      - **runs19: a reward at Roark's door** (§76, running; the user's
-        plan). `DOOR_REWARD` pays 100 per party Pokémon at the cap, by
+      - **runs19: a reward at Roark's door** (§76, stopped at update 1723
+        with no change, §77; the user's plan). `DOOR_REWARD` pays 100 per party Pokémon at the cap, by
         level, as Roark's battle starts, and isn't paid back like the
         team score. From runs18's checkpoint 1680, without the extra
         bonuses. Scripted switch training in both grinds brings a catch
@@ -611,11 +611,19 @@ each run to the decisions. In order:
         Rock type, beat a Zigzagoon at 16 in two turns. Pass marks at
         update 1730: a catch at 14 to 16 at Roark in most runs, then more
         than one Pokémon there.
-      - **Next: teacher runs** (the user's plan, after runs19's read). In
-        about a quarter of runs, the §75/§76 script picks the lead and
-        the first-turn switch in the grinds, and leads the starter into
-        trainers. A third change, to stop leading with a Pokémon once it
-        reaches the cap, only after reading these two.
+      - **A scripted manager, tested with no training** (§77, the
+        reviewer's plan in `docs/REVIEW_PLAN.md`). A script makes the
+        catch, PC, lead and candy choices, and the policy plays every
+        battle, in fresh runs to Roark. After ten versions, no team
+        knocked out more than 1 of Roark's six, and 5 catches did no
+        better than 3. The gym's trainers need the starter at 29 or 30,
+        which takes the first two grinds, and the last grind's 60 battles
+        bring the catches to 12 to 14.
+      - **Next: the user's call on step 5** of the plan: a route for
+        better catches, a longer last grind or "keep grinding or move on"
+        as an agent decision, or teacher runs anyway. Teacher runs were
+        planned after runs19's read; the plan now holds them until a
+        managed team comes close.
       - **Later: one encoder for all party slots** (Deep Sets). The switch
         outputs to party slots 4 to 6 have never been trained; a shared
         encoder trains them from every slot, and suits step 7. It changes
